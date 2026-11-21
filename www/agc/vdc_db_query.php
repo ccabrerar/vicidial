@@ -568,10 +568,11 @@
 # 260302-1057 - Code updates for PHP8 compatibility
 # 260403-2155 - Added vicidial_max_inbound_cache logging
 # 260529-0914 - Added code to allow for AMDnotesBox
+# 261120-1858 - Fix for rare Stereo Call Recording issue
 #
 
-$version = '2.14-461';
-$build = '260529-0914';
+$version = '2.14-462';
+$build = '261120-1858';
 $php_script = 'vdc_db_query.php';
 $mel=1;					# Mysql Error Log enabled = 1
 $mysql_log_count=10001;
@@ -10350,7 +10351,7 @@ if ($stage == "end")
 				}
 
 			# stop stereo recording on customer channel
-			$stmt="INSERT INTO vicidial_manager values('','','$NOW_TIME','NEW','N','$server_ip','','StopMixMonitor','SH123467$StarTtime','ActionID: SH123467$StarTtime','Channel: $channel','','','','','','','','');";
+			$stmt="INSERT INTO vicidial_manager values('','','$NOW_TIME','NEW','N','$customer_server_ip','','StopMixMonitor','SH123467$StarTtime','ActionID: SH123467$StarTtime','Channel: $channel','','','','','','','','');";
 				if ($format=='debug') {echo "\n<!-- $stmt -->";}
 			$rslt=mysql_to_mysqli($stmt, $link);
 				if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00949',$user,$server_ip,$session_name,$one_mysql_log);}
