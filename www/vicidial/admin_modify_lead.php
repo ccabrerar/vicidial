@@ -125,6 +125,7 @@
 # 260716-1638 - Added SIP response data to extended outbound call log display
 # 261021-1827 - Fix for recording log enabled with play on-screen, also PHP 8.5 fix
 # 261117-2155 - PHP8 variable updates
+# 261121-0854 - Recording link fix
 #
 
 require("dbconnect_mysqli.php");
@@ -4218,7 +4219,7 @@ else
 					}
 				else
 					{
-					#$location = "<a href=\"recording_log_redirect.php?recording_id=$row[0]&lead_id=$row[12]&search_archived_data=0\">$locat</a>";
+					$location = "<a href=\"recording_log_redirect.php?recording_id=$row[0]&lead_id=$row[12]&search_archived_data=0\">$locat</a>";
 					$play_audio = "<td align=left> <audio id='modifylead_recording_id_".$row[0]."' controls preload=\"none\" onplay='LogAudioRecordingAccess($log_recording_access, $row[0], $row[12], this.id)'> <source src ='$location' type='audio/wav' > <source src ='$location' type='audio/mpeg' >"._QXZ("No browser audio playback support")."</audio> </td>\n";
 					}
 				}
