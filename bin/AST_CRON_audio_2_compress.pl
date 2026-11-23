@@ -28,7 +28,7 @@
 #
 # This program assumes that recordings are saved by Asterisk as .wav
 # 
-# Copyright (C) 2025  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # 
 # 80302-1958 - First Build
@@ -41,6 +41,7 @@
 # 230201-0007 - Allowed for handling of stereo gateway recordings
 # 240213-1146 - Added --GATEWAY option
 # 250909-1030 - Added code to detect stereo audio files for MP3 stereo processing
+# 261122-1751 - Fix for filesize comparison issue #1573
 #
 
 $GSM=0;   $MP3=0;   $OGG=0;   $GSW=0;
@@ -301,9 +302,9 @@ $i=0;
 foreach(@FILES)
 	{
 	$FILEsize1[$i] = 0;
-	if ( (length($FILES[$i]) > 4) && (!-d "$dir1/$FILES[$i]") )
+	if ( (length($FILES[$i]) > 4) && (!-d "$dir2/$FILES[$i]") )
 		{
-		$FILEsize1[$i] = (-s "$dir1/$FILES[$i]");
+		$FILEsize1[$i] = (-s "$dir2/$FILES[$i]");
 		if ($DBX) {print "$FILES[$i] $FILEsize1[$i]\n";}
 		}
 	$i++;
@@ -318,9 +319,9 @@ foreach(@FILES)
 	{
 	$FILEsize2[$i] = 0;
 
-	if ( ( (length($FILES[$i]) > 4) && (!-d "$dir1/$FILES[$i]") ) && ($maxfiles > $i) )
+	if ( ( (length($FILES[$i]) > 4) && (!-d "$dir2/$FILES[$i]") ) && ($maxfiles > $i) )
 		{
-		$FILEsize2[$i] = (-s "$dir1/$FILES[$i]");
+		$FILEsize2[$i] = (-s "$dir2/$FILES[$i]");
 		if ($DBX) {print "$FILES[$i] $FILEsize2[$i]\n\n";}
 
 		if ( ($FILES[$i] !~ /out\.|in\.|lost\+found/i) && ($FILEsize1[$i] eq $FILEsize2[$i]) && (length($FILES[$i]) > 4))
