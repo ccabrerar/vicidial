@@ -23,11 +23,12 @@
 # by the administrator of the external system. It should look something like this:
 # http://server/vicidial/non_agent_api.php?user=6666&pass=1234&source=test&function=ccc_lead_info&call_id=--A--call_id--B--
 #
-# Copyright (C) 2018  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # changes:
 # 170609-1326 - First build
 # 180908-1414 - Added extra logging
+# 261203-1028 - Fix for special characters in URL variables
 #
 
 $script = 'cm_sc_ccc_lookup_insert.agi';
@@ -285,15 +286,19 @@ if ($no_container > 0)
 
 
 $sc_call_url =~ s/--A--call_id--B--/$calleridname/gi;
+$sc_call_url =~ s/"/%22/gi;
+$sc_call_url =~ s/`/%60/gi;
+$sc_call_url =~ s/\\/%5C/gi;
+$sc_call_url =~ s/\|/%7C/gi;
+$sc_call_url =~ s/\+/%2B/gi;
 $sc_call_url =~ s/ /+/gi;
-$sc_call_url =~ s/&/\\&/gi;
 
 $external_found=0;
 
 ### insert a new url log entry
 $SQL_log = "$sc_call_url";
 $SQL_log =~ s/;|\||\\//gi;
-$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date='$now_date',url_type='ccc_look',url='$SQL_log',url_response='';";
+$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date='$now_date',url_type='ccc_look',url=\"$SQL_log\",url_response='';";
 $affected_rows = $dbhA->do($stmtA);
 $stmtB = "SELECT LAST_INSERT_ID() LIMIT 1;";
 $sthA = $dbhA->prepare($stmtB) or die "preparing: ",$dbhA->errstr;
@@ -307,12 +312,13 @@ if ($sthArows > 0)
 $sthA->finish();
 
 $url = $sc_call_url;
-$url =~ s/'/\\'/gi;
-$url =~ s/"/\\"/gi;
+$url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+$url =~ s/([<>\$!])/\\$1/g;
+
 
 $secW = time();
 
-`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX $url `;
+`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX -- "$url" `;
 
 $secY = time();
 $response_sec = ($secY - $secW);

@@ -15,11 +15,12 @@
 # 3. (YES/NO) whether to speak error messages or not, default 'NO'
 # 4. Settings Container ID to use for TILTX API settings, default 'TILTX_SHAKEN_API_KEY'
 #
-# Copyright (C) 2021  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # changes:
 # 210605-0936 - first build
 # 210908-1722 - Fix to remove backslash-canceled-out double-quotes
+# 261203-1027 - Fix for special characters in URL variables
 #
 
 $script = 'agi-TILTX_SHAKEN.agi';
@@ -351,8 +352,8 @@ if ($sthArows > 0)
 $sthA->finish();
 
 $url = $TILTX_api_url;
-$url =~ s/'/\\'/gi;
-$url =~ s/"/\\"/gi;
+$url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+$url =~ s/([<>\$!])/\\$1/g;
 
 my $secW = time();
 
@@ -363,7 +364,7 @@ $dbhA->disconnect();
 # /usr/bin/wget --no-check-certificate --output-document=/tmp/TILTXtmpD_1 --output-file=/tmp/TILTXtmpF_2 --header="x-api-key: XXXXXXXXXX" --header="Content-Type: application/json" https://api.shaper.tiltx.com/Calls/shaper?ToNumber=6155551212\&FromNumber=8635551212
 
 # request the TILTX web URL
-`$wgetbin --no-check-certificate --output-document=/tmp/TILTXtmpD$US$phone_number$US$secX --output-file=/tmp/TILTXtmpF$US$phone_number$US$secX --header="x-api-key: $TILTX_api_key" --header="Content-Type: application/json" $url `;
+`$wgetbin --no-check-certificate --output-document=/tmp/TILTXtmpD$US$phone_number$US$secX --output-file=/tmp/TILTXtmpF$US$phone_number$US$secX --header="x-api-key: $TILTX_api_key" --header="Content-Type: application/json" -- "$url" `;
 
 # reconnect to the database to log response and response time
 $dbhA = DBI->connect("DBI:mysql:$VARDB_database:$VARDB_server:$VARDB_port", "$VARDB_user", "$VARDB_pass")

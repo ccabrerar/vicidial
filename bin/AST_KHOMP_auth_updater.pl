@@ -1,5 +1,9 @@
 #!/usr/bin/perl
 
+# CHANGES:
+# 261127-1531 - Fix for special characters in URL variables
+# 
+
 # default path to astguiclient configuration file:
 $PATHconf = '/etc/astguiclient.conf';
 
@@ -239,7 +243,7 @@ sub khomp_api_login
 
         if ($khomp_api_check_ssl == 0) { $curlbin = "$curlbin --insecure"; }
 
-	my $curl_cmd = "$curlbin -sS --data \'$login_json\' $khomp_api_login_url";
+	my $curl_cmd = "$curlbin -sS --data \'$login_json\' -- \"$khomp_api_login_url\"";
 
 	print "--	KHOMP CURL COMMAND: $curl_cmd\n";
 

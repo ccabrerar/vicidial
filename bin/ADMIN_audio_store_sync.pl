@@ -22,6 +22,7 @@
 # 201002-1537 - Allowed for secure sounds_web_server setting
 # 230914-1528 - Added --no-check-certificate to the wget requests for audio store files
 # 261117-1101 - Added more filters for skipping processing of invalid files and directories
+# 261127-1555 - Fix for special characters in URL variables
 #
 
 # constants
@@ -296,13 +297,14 @@ if ($sounds_web_server_URL_prefix !~ /^http|^https/i)
 	{$sounds_web_server_URL_prefix = "http://$sounds_web_server";}
 $URL = "$sounds_web_server_URL_prefix/$admin_web_directory/audio_store.php?action=LIST&audio_server_ip=$VARserver_ip";
 
-$URL =~ s/&/\\&/gi;
+$URL =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+$URL =~ s/([<>\$!])/\\$1/g;
 if ($DB) 
 	{print "\n$URL\n";}
 
 $audio_list_file = '/tmp/audio_store_list.txt';
 `rm -f $audio_list_file`;
-`$wgetbin -q --no-check-certificate --output-document=$audio_list_file $URL `;
+`$wgetbin -q --no-check-certificate --output-document=$audio_list_file -- "$URL" `;
 
 open(list, "$audio_list_file") || die "can't open $audio_list_file: $!\n";
 @list = <list>;
@@ -345,7 +347,10 @@ while ($i <= $#list)
 
 	if ( ( ($found_file < 1) || ($force_download > 0) ) && ($filename =~ /\A[\p{L}\p{N}._-]+\z/) )
 		{
-		`$wgetbin -q --no-check-certificate --output-document=$PATHsounds/$filename $sounds_web_server_URL_prefix/$web_prefix$sounds_web_directory/$filename`;
+		$file_url = "$sounds_web_server_URL_prefix/$web_prefix$sounds_web_directory/$filename";
+		$file_url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+		$file_url =~ s/([<>\$!])/\\$1/g;
+		`$wgetbin -q --no-check-certificate --output-document=$PATHsounds/$filename -- "$file_url" `;
 		$event_string = "DOWNLOADING: $filename     $filesize";
 		if ($DB > 0) {print "          $event_string\n";}
 		&event_logger;
@@ -366,7 +371,7 @@ $total_files = $i;
 
 
 `rm -f $audio_list_file`;
-`$wgetbin -q --no-check-certificate --output-document=$audio_list_file $URL `;
+`$wgetbin -q --no-check-certificate --output-document=$audio_list_file -- "$URL" `;
 
 open(list, "$audio_list_file") || die "can't open $audio_list_file: $!\n";
 @list = <list>;

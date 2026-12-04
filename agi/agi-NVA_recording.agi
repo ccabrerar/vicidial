@@ -47,7 +47,7 @@
 #exten => _X.,n,Goto(default,${EXTEN},1)
 #exten => _X.,n,Hangup
 #
-# Copyright (C) 2025  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGELOG
 # 91105-1402 - First build
@@ -62,6 +62,7 @@
 # 151220-1521 - Added phone NVA List ID option for not found phone numbers
 # 250924-2137 - Added code for deprecation of "Monitor" application after Asterisk 20
 # 251006-0904 - If recording_dtmf_muting enabled, force use of MixMonitor for recording
+# 261203-1031 - Fix for special characters in URL variables
 #
 
 &get_time_now;
@@ -602,13 +603,17 @@ if ( ($phone_url =~ /Y/) && (length($nva_call_url) > 8) )
 		$nva_call_url =~ s/--A--recording_id--B--/$recording_id/gi;
 		$nva_call_url =~ s/--A--recording_filename--B--/$filename/gi;
 
-		$nva_call_url =~ s/&/\\&/gi;
+		$nva_call_url =~ s/"/%22/gi;
+		$nva_call_url =~ s/`/%60/gi;
+		$nva_call_url =~ s/\\/%5C/gi;
+		$nva_call_url =~ s/\|/%7C/gi;
+		$nva_call_url =~ s/\+/%2B/gi;
 		$nva_call_url =~ s/ /+/gi;
 
 		### insert a new url log entry
 		$SQL_log = "$nva_call_url";
 		$SQL_log =~ s/;|\||\\//gi;
-		$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$unique_id',url_date=NOW(),url_type='nva_phone',url='$SQL_log',url_response='';";
+		$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$unique_id',url_date=NOW(),url_type='nva_phone',url=\"$SQL_log\",url_response='';";
 		$affected_rows = $dbhA->do($stmtA);
 		$stmtB = "SELECT LAST_INSERT_ID() LIMIT 1;";
 		$sthA = $dbhA->prepare($stmtB) or die "preparing: ",$dbhA->errstr;
@@ -622,7 +627,10 @@ if ( ($phone_url =~ /Y/) && (length($nva_call_url) > 8) )
 		$sthA->finish();
 		my $secW = time();
 
-		@curl_output = `$curlbin $nva_call_url`;
+		$nva_call_url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+		$nva_call_url =~ s/([<>\$!])/\\$1/g;
+
+		@curl_output = `$curlbin -- "$nva_call_url" `;
 
 		my $secY = time();
 		my $response_sec = ($secY - $secW);

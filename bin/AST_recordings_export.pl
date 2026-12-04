@@ -12,13 +12,14 @@
 #
 # /usr/share/astguiclient/AST_recordings_export.pl --campaign=GOODB-GROUP1-GROUP3-GROUP4-SPECIALS-DNC_BEDS --output-format=fixed-as400 --sale-statuses=SALE --debug --filename=BEDSsaleMMDD.txt --date=yesterday --email-list=test@gmail.com --email-sender=test@test.com
 #
-# Copyright (C) 2017  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 # 130623-1739 - First version based upon AST_VDsales_export.pl
 # 141020-0612 - Added --did-only option
 # 150916-0628 - Several small fixes
 # 170413-0743 - Added --with-archive-logs option
+# 261127-1530 - Fix for special characters in URL variables
 #
 
 $txt = '.txt';
@@ -1116,9 +1117,11 @@ sub select_format_loop
 
 			if ( ($ftp_audio_transfer > 0) && (length($ivr_filename) > 3) && (length($ivr_location) > 5) )
 				{
+				$ivr_location =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+				$ivr_location =~ s/([<>\$!])/\\$1/g;
 				@ivr_path = split(/\//,$ivr_location);
 				$path_file = $ivr_path[$#ivr_path];
-				`$wgetbin -q --output-document=$tempdir/$path_file $ivr_location `;
+				`$wgetbin -q --output-document=$tempdir/$path_file -- "$ivr_location" `;
 				$TOTAL_RECORDINGS++;
 				}
 			}
@@ -1143,9 +1146,11 @@ sub select_format_loop
 
 				if ( ($ftp_audio_transfer > 0) && (length($ivr_filename) > 3) && (length($ivr_location) > 5) )
 					{
+					$ivr_location =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+					$ivr_location =~ s/([<>\$!])/\\$1/g;
 					@ivr_path = split(/\//,$ivr_location);
 					$path_file = $ivr_path[$#ivr_path];
-					`$wgetbin -q --output-document=$tempdir/$path_file $ivr_location `;
+					`$wgetbin -q --output-document=$tempdir/$path_file -- "$ivr_location" `;
 					$TOTAL_RECORDINGS++;
 					}
 				}

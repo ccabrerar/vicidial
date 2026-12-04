@@ -8,7 +8,7 @@
 # This script is also used for the Add-Lead-URL feature in In-groups and for
 # QM socket-send as well as from call menus using a settings container.
 #
-# Copyright (C) 2025  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 # 100622-0929 - First Build
@@ -34,12 +34,14 @@
 # 230605-0836 - Added SC_CALL_URL option to add post headers
 # 230516-2150 - Added ALT start_call_url code and --version flag
 # 250601-0857 - Added fronter/closer variables to start_call_url
+# 261203-1038 - Fix for special characters in URL variables
 #
 
-$build = '250601-0857';
+$build = '261203-1038';
 
 $|++;
 use Getopt::Long;
+use Encode qw(encode_utf8);
 
 ### Initialize date/time vars ###
 my $secX = time(); #Start time
@@ -357,9 +359,13 @@ if (length($lead_id) > 0)
 	if ($function =~ /QM_SOCKET_SEND/)
 		{
 		##### BEGIN QM socket-send URL function #####
-		$compat_url =~ s/ /+/gi;
-		$compat_url =~ s/&/\\&/gi;
 		$parse_url = $compat_url;
+		$parse_url =~ s/"/%22/gi;
+		$parse_url =~ s/`/%60/gi;
+		$parse_url =~ s/\\/%5C/gi;
+		$parse_url =~ s/\|/%7C/gi;
+		$parse_url =~ s/\+/%2B/gi;
+		$parse_url =~ s/ /+/gi;
 		$url_function = 'qm_socket';
 		##### END QM socket-send URL function #####
 		}
@@ -368,9 +374,13 @@ if (length($lead_id) > 0)
 		##### BEGIN Waiting-Call URL ON function #####
 		$waiting_call_url_on =~ s/^VAR//gi;
 		$waiting_call_url_on =~ s/--A--SQLdate--B--/$now_date/gi;
-		$waiting_call_url_on =~ s/ /+/gi;
-		$waiting_call_url_on =~ s/&/\\&/gi;
 		$parse_url = $waiting_call_url_on;
+		$parse_url =~ s/"/%22/gi;
+		$parse_url =~ s/`/%60/gi;
+		$parse_url =~ s/\\/%5C/gi;
+		$parse_url =~ s/\|/%7C/gi;
+		$parse_url =~ s/\+/%2B/gi;
+		$parse_url =~ s/ /+/gi;
 		$url_function = 'wcu_on';
 		##### END Waiting-Call URL ON function #####
 		}
@@ -379,9 +389,13 @@ if (length($lead_id) > 0)
 		##### BEGIN Waiting-Call URL OFF function #####
 		$waiting_call_url_off =~ s/^VAR//gi;
 		$waiting_call_url_off =~ s/--A--SQLdate--B--/$now_date/gi;
-		$waiting_call_url_off =~ s/ /+/gi;
-		$waiting_call_url_off =~ s/&/\\&/gi;
 		$parse_url = $waiting_call_url_off;
+		$parse_url =~ s/"/%22/gi;
+		$parse_url =~ s/`/%60/gi;
+		$parse_url =~ s/\\/%5C/gi;
+		$parse_url =~ s/\|/%7C/gi;
+		$parse_url =~ s/\+/%2B/gi;
+		$parse_url =~ s/ /+/gi;
 		$url_function = 'wcu_off';
 		##### END Waiting-Call URL OFF function #####
 		}
@@ -459,25 +473,65 @@ if (length($lead_id) > 0)
 
 		$add_lead_url =~ s/^VAR//gi;
 		$add_lead_url =~ s/--A--lead_id--B--/$VAR_lead_id/gi;
-		$add_lead_url =~ s/--A--vendor_id--B--/$VAR_vendor_lead_code/gi;
-		$add_lead_url =~ s/--A--vendor_lead_code--B--/$VAR_vendor_lead_code/gi;
 		$add_lead_url =~ s/--A--list_id--B--/$VAR_list_id/gi;
-		$add_lead_url =~ s/--A--list_name--B--/$list_name/gi;
-		$add_lead_url =~ s/--A--list_description--B--/$list_description/gi;
-		$add_lead_url =~ s/--A--phone_number--B--/$VAR_phone_number/gi;
-		$add_lead_url =~ s/--A--phone_code--B--/$VAR_phone_code/gi;
 		$add_lead_url =~ s/--A--did_id--B--/$VAR_did_id/gi;
-		$add_lead_url =~ s/--A--did_extension--B--/$VAR_did_extension/gi;
-		$add_lead_url =~ s/--A--did_pattern--B--/$VAR_did_pattern/gi;
-		$add_lead_url =~ s/--A--did_description--B--/$VAR_did_description/gi;
 		$add_lead_url =~ s/--A--closecallid--B--/$VAR_closecallid/gi;
 		$add_lead_url =~ s/--A--uniqueid--B--/$VAR_uniqueid/gi;
 		$add_lead_url =~ s/--A--call_id--B--/$VAR_call_id/gi;
 		$add_lead_url =~ s/--A--function--B--/$function/gi;
 		$add_lead_url =~ s/--A--SQLdate--B--/$now_date/gi;
-		$add_lead_url =~ s/ /+/gi;
-		$add_lead_url =~ s/&/\\&/gi;
+		if ($add_lead_url =~ /--A--vendor_id--B--/i) 
+			{
+			$VAR_vendor_lead_code = url_encode_umt($VAR_vendor_lead_code);
+			$add_lead_url =~ s/--A--vendor_id--B--/$VAR_vendor_lead_code/gi;
+			}
+		if ($add_lead_url =~ /--A--vendor_lead_code--B--/i) 
+			{
+			$VAR_vendor_lead_code = url_encode_umt($VAR_vendor_lead_code);
+			$add_lead_url =~ s/--A--vendor_lead_code--B--/$VAR_vendor_lead_code/gi;
+			}
+		if ($add_lead_url =~ /--A--list_name--B--/i) 
+			{
+			$list_name = url_encode_umt($list_name);
+			$add_lead_url =~ s/--A--list_name--B--/$list_name/gi;
+			}
+		if ($add_lead_url =~ /--A--list_description--B--/i) 
+			{
+			$list_description = url_encode_umt($list_description);
+			$add_lead_url =~ s/--A--list_description--B--/$list_description/gi;
+			}
+		if ($add_lead_url =~ /--A--phone_number--B--/i) 
+			{
+			$VAR_phone_number = url_encode_umt($VAR_phone_number);
+			$add_lead_url =~ s/--A--phone_number--B--/$VAR_phone_number/gi;
+			}
+		if ($add_lead_url =~ /--A--phone_code--B--/i) 
+			{
+			$VAR_phone_code = url_encode_umt($VAR_phone_code);
+			$add_lead_url =~ s/--A--phone_code--B--/$VAR_phone_code/gi;
+			}
+		if ($add_lead_url =~ /--A--did_extension--B--/i) 
+			{
+			$VAR_did_extension = url_encode_umt($VAR_did_extension);
+			$add_lead_url =~ s/--A--did_extension--B--/$VAR_did_extension/gi;
+			}
+		if ($add_lead_url =~ /--A--did_pattern--B--/i) 
+			{
+			$VAR_did_pattern = url_encode_umt($VAR_did_pattern);
+			$add_lead_url =~ s/--A--did_pattern--B--/$VAR_did_pattern/gi;
+			}
+		if ($add_lead_url =~ /--A--did_description--B--/i) 
+			{
+			$VAR_did_description = url_encode_umt($VAR_did_description);
+			$add_lead_url =~ s/--A--did_description--B--/$VAR_did_description/gi;
+			}
 		$parse_url = $add_lead_url;
+		$parse_url =~ s/"/%22/gi;
+		$parse_url =~ s/`/%60/gi;
+		$parse_url =~ s/\\/%5C/gi;
+		$parse_url =~ s/\|/%7C/gi;
+		$parse_url =~ s/\+/%2B/gi;
+		$parse_url =~ s/ /+/gi;
 		$url_function = 'add_lead';
 		##### END Add Lead URL function #####
 		}
@@ -608,64 +662,230 @@ if (length($lead_id) > 0)
 		$enter_ingroup_url =~ s/--A--lead_id--B--/$VAR_lead_id/gi;
 		$enter_ingroup_url =~ s/--A--entry_date--B--/$VAR_entry_date/gi;
 		$enter_ingroup_url =~ s/--A--modify_date--B--/$VAR_modify_date/gi;
-		$enter_ingroup_url =~ s/--A--status--B--/$VAR_status/gi;
-		$enter_ingroup_url =~ s/--A--dispo--B--/$VAR_status/gi;
-		$enter_ingroup_url =~ s/--A--user--B--/$VAR_user/gi;
-		$enter_ingroup_url =~ s/--A--vendor_id--B--/$VAR_vendor_lead_code/gi;
-		$enter_ingroup_url =~ s/--A--vendor_lead_code--B--/$VAR_vendor_lead_code/gi;
-		$enter_ingroup_url =~ s/--A--source_id--B--/$VAR_source_id/gi;
 		$enter_ingroup_url =~ s/--A--list_id--B--/$VAR_list_id/gi;
-		$enter_ingroup_url =~ s/--A--list_name--B--/$list_name/gi;
-		$enter_ingroup_url =~ s/--A--list_description--B--/$list_description/gi;
-		$enter_ingroup_url =~ s/--A--phone_code--B--/$VAR_phone_code/gi;
-		$enter_ingroup_url =~ s/--A--phone_number--B--/$VAR_phone_number/gi;
-		$enter_ingroup_url =~ s/--A--title--B--/$VAR_title/gi;
-		$enter_ingroup_url =~ s/--A--first_name--B--/$VAR_first_name/gi;
-		$enter_ingroup_url =~ s/--A--middle_initial--B--/$VAR_middle_initial/gi;
-		$enter_ingroup_url =~ s/--A--last_name--B--/$VAR_last_name/gi;
-		$enter_ingroup_url =~ s/--A--address1--B--/$VAR_address1/gi;
-		$enter_ingroup_url =~ s/--A--address2--B--/$VAR_address2/gi;
-		$enter_ingroup_url =~ s/--A--address3--B--/$VAR_address3/gi;
-		$enter_ingroup_url =~ s/--A--city--B--/$VAR_city/gi;
-		$enter_ingroup_url =~ s/--A--state--B--/$VAR_state/gi;
-		$enter_ingroup_url =~ s/--A--province--B--/$VAR_province/gi;
-		$enter_ingroup_url =~ s/--A--postal_code--B--/$VAR_postal_code/gi;
-		$enter_ingroup_url =~ s/--A--country_code--B--/$VAR_country_code/gi;
-		$enter_ingroup_url =~ s/--A--gender--B--/$VAR_gender/gi;
-		$enter_ingroup_url =~ s/--A--date_of_birth--B--/$VAR_date_of_birth/gi;
-		$enter_ingroup_url =~ s/--A--alt_phone--B--/$VAR_alt_phone/gi;
-		$enter_ingroup_url =~ s/--A--email--B--/$VAR_email/gi;
-		$enter_ingroup_url =~ s/--A--security_phrase--B--/$VAR_security_phrase/gi;
-		$enter_ingroup_url =~ s/--A--comments--B--/$VAR_comments/gi;
-		$enter_ingroup_url =~ s/--A--called_count--B--/$VAR_called_count/gi;
-		$enter_ingroup_url =~ s/--A--last_local_call_time--B--/$VAR_last_local_call_time/gi;
-		$enter_ingroup_url =~ s/--A--rank--B--/$VAR_rank/gi;
-		$enter_ingroup_url =~ s/--A--owner--B--/$VAR_owner/gi;
-		$enter_ingroup_url =~ s/--A--dialed_number--B--/$VAR_phone_number/gi;
-		$enter_ingroup_url =~ s/--A--dialed_label--B--/$VAR_alt_dial/gi;
-		$enter_ingroup_url =~ s/--A--user_custom_one--B--/$VAR_user_custom_one/gi;
-		$enter_ingroup_url =~ s/--A--user_custom_two--B--/$VAR_user_custom_two/gi;
-		$enter_ingroup_url =~ s/--A--user_custom_three--B--/$VAR_user_custom_three/gi;
-		$enter_ingroup_url =~ s/--A--user_custom_four--B--/$VAR_user_custom_four/gi;
-		$enter_ingroup_url =~ s/--A--user_custom_five--B--/$VAR_user_custom_five/gi;
-		$enter_ingroup_url =~ s/--A--full_name--B--/$VAR_full_name/gi;
-		$enter_ingroup_url =~ s/--A--launch_user--B--/$user/gi;
 		$enter_ingroup_url =~ s/--A--did_id--B--/$VAR_did_id/gi;
-		$enter_ingroup_url =~ s/--A--did_extension--B--/$VAR_did_extension/gi;
-		$enter_ingroup_url =~ s/--A--did_pattern--B--/$VAR_did_pattern/gi;
-		$enter_ingroup_url =~ s/--A--did_description--B--/$VAR_did_description/gi;
 		$enter_ingroup_url =~ s/--A--closecallid--B--/$VAR_closecallid/gi;
 		$enter_ingroup_url =~ s/--A--uniqueid--B--/$VAR_uniqueid/gi;
 		$enter_ingroup_url =~ s/--A--call_id--B--/$VAR_call_id/gi;
-		$enter_ingroup_url =~ s/--A--user_group--B--/$VAR_user_group/gi;
-		$enter_ingroup_url =~ s/--A--campaign--B--/$VAR_campaign_id/gi;
-		$enter_ingroup_url =~ s/--A--campaign_id--B--/$VAR_campaign_id/gi;
-		$enter_ingroup_url =~ s/--A--group--B--/$VAR_campaign_id/gi;
 		$enter_ingroup_url =~ s/--A--function--B--/$function/gi;
 		$enter_ingroup_url =~ s/--A--SQLdate--B--/$now_date/gi;
-		$enter_ingroup_url =~ s/ /+/gi;
-		$enter_ingroup_url =~ s/&/\\&/gi;
+		$enter_ingroup_url =~ s/--A--dialed_number--B--/$VAR_phone_number/gi;
+		$enter_ingroup_url =~ s/--A--dialed_label--B--/$VAR_alt_dial/gi;
+		$enter_ingroup_url =~ s/--A--called_count--B--/$VAR_called_count/gi;
+		$enter_ingroup_url =~ s/--A--last_local_call_time--B--/$VAR_last_local_call_time/gi;
+
+		if ($enter_ingroup_url =~ /--A--launch_user--B--/i) 
+			{
+			$user = url_encode_umt($user);
+			$enter_ingroup_url =~ s/--A--launch_user--B--/$user/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--user--B--/i) 
+			{
+			$VAR_user = url_encode_umt($VAR_user);
+			$enter_ingroup_url =~ s/--A--user--B--/$VAR_user/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--dispo--B--|--A--status--B--/i) 
+			{
+			$VAR_status = url_encode_umt($VAR_status);
+			$enter_ingroup_url =~ s/--A--dispo--B--|--A--status--B--/$VAR_status/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--vendor_id--B--/i) 
+			{
+			$VAR_vendor_lead_code = url_encode_umt($VAR_vendor_lead_code);
+			$enter_ingroup_url =~ s/--A--vendor_id--B--/$VAR_vendor_lead_code/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--vendor_lead_code--B--/i) 
+			{
+			$VAR_vendor_lead_code = url_encode_umt($VAR_vendor_lead_code);
+			$enter_ingroup_url =~ s/--A--vendor_lead_code--B--/$VAR_vendor_lead_code/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--list_name--B--/i) 
+			{
+			$list_name = url_encode_umt($list_name);
+			$enter_ingroup_url =~ s/--A--list_name--B--/$list_name/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--list_description--B--/i) 
+			{
+			$list_description = url_encode_umt($list_description);
+			$enter_ingroup_url =~ s/--A--list_description--B--/$list_description/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--phone_number--B--/i) 
+			{
+			$VAR_phone_number = url_encode_umt($VAR_phone_number);
+			$enter_ingroup_url =~ s/--A--phone_number--B--/$VAR_phone_number/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--phone_code--B--/i) 
+			{
+			$VAR_phone_code = url_encode_umt($VAR_phone_code);
+			$enter_ingroup_url =~ s/--A--phone_code--B--/$VAR_phone_code/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--did_extension--B--/i) 
+			{
+			$VAR_did_extension = url_encode_umt($VAR_did_extension);
+			$enter_ingroup_url =~ s/--A--did_extension--B--/$VAR_did_extension/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--did_pattern--B--/i) 
+			{
+			$VAR_did_pattern = url_encode_umt($VAR_did_pattern);
+			$enter_ingroup_url =~ s/--A--did_pattern--B--/$VAR_did_pattern/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--did_description--B--/i) 
+			{
+			$VAR_did_description = url_encode_umt($VAR_did_description);
+			$enter_ingroup_url =~ s/--A--did_description--B--/$VAR_did_description/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--source_id--B--/i) 
+			{
+			$VAR_source_id = url_encode_umt($VAR_source_id);
+			$enter_ingroup_url =~ s/--A--source_id--B--/$VAR_source_id/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--title--B--/i) 
+			{
+			$VAR_title = url_encode_umt($VAR_title);
+			$enter_ingroup_url =~ s/--A--title--B--/$VAR_title/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--first_name--B--/i) 
+			{
+			$VAR_first_name = url_encode_umt($VAR_first_name);
+			$enter_ingroup_url =~ s/--A--first_name--B--/$VAR_first_name/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--middle_initial--B--/i) 
+			{
+			$VAR_middle_initial = url_encode_umt($VAR_middle_initial);
+			$enter_ingroup_url =~ s/--A--middle_initial--B--/$VAR_middle_initial/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--last_name--B--/i) 
+			{
+			$VAR_last_name = url_encode_umt($VAR_last_name);
+			$enter_ingroup_url =~ s/--A--last_name--B--/$VAR_last_name/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--address1--B--/i) 
+			{
+			$VAR_address1 = url_encode_umt($VAR_address1);
+			$enter_ingroup_url =~ s/--A--address1--B--/$VAR_address1/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--address2--B--/i) 
+			{
+			$VAR_address2 = url_encode_umt($VAR_address2);
+			$enter_ingroup_url =~ s/--A--address2--B--/$VAR_address2/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--address3--B--/i) 
+			{
+			$VAR_address3 = url_encode_umt($VAR_address3);
+			$enter_ingroup_url =~ s/--A--address3--B--/$VAR_address3/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--city--B--/i) 
+			{
+			$VAR_city = url_encode_umt($VAR_city);
+			$enter_ingroup_url =~ s/--A--city--B--/$VAR_city/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--state--B--/i) 
+			{
+			$VAR_state = url_encode_umt($VAR_state);
+			$enter_ingroup_url =~ s/--A--state--B--/$VAR_state/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--province--B--/i) 
+			{
+			$VAR_province = url_encode_umt($VAR_province);
+			$enter_ingroup_url =~ s/--A--province--B--/$VAR_province/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--postal_code--B--/i) 
+			{
+			$VAR_postal_code = url_encode_umt($VAR_postal_code);
+			$enter_ingroup_url =~ s/--A--postal_code--B--/$VAR_postal_code/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--country_code--B--/i) 
+			{
+			$VAR_country_code = url_encode_umt($VAR_country_code);
+			$enter_ingroup_url =~ s/--A--country_code--B--/$VAR_country_code/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--gender--B--/i) 
+			{
+			$VAR_gender = url_encode_umt($VAR_gender);
+			$enter_ingroup_url =~ s/--A--gender--B--/$VAR_gender/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--date_of_birth--B--/i) 
+			{
+			$VAR_date_of_birth = url_encode_umt($VAR_date_of_birth);
+			$enter_ingroup_url =~ s/--A--date_of_birth--B--/$VAR_date_of_birth/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--alt_phone--B--/i) 
+			{
+			$VAR_alt_phone = url_encode_umt($VAR_alt_phone);
+			$enter_ingroup_url =~ s/--A--alt_phone--B--/$VAR_alt_phone/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--email--B--/i) 
+			{
+			$VAR_email = url_encode_umt($VAR_email);
+			$enter_ingroup_url =~ s/--A--email--B--/$VAR_email/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--security_phrase--B--/i) 
+			{
+			$VAR_security_phrase = url_encode_umt($VAR_security_phrase);
+			$enter_ingroup_url =~ s/--A--security_phrase--B--/$VAR_security_phrase/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--comments--B--/i) 
+			{
+			$VAR_comments = url_encode_umt($VAR_comments);
+			$enter_ingroup_url =~ s/--A--comments--B--/$VAR_comments/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--rank--B--/i) 
+			{
+			$VAR_rank = url_encode_umt($VAR_rank);
+			$enter_ingroup_url =~ s/--A--rank--B--/$VAR_rank/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--owner--B--/i) 
+			{
+			$VAR_owner = url_encode_umt($VAR_owner);
+			$enter_ingroup_url =~ s/--A--owner--B--/$VAR_owner/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--user_custom_one--B--/i) 
+			{
+			$VAR_user_custom_one = url_encode_umt($VAR_user_custom_one);
+			$enter_ingroup_url =~ s/--A--user_custom_one--B--/$VAR_user_custom_one/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--user_custom_two--B--/i) 
+			{
+			$VAR_user_custom_two = url_encode_umt($VAR_user_custom_two);
+			$enter_ingroup_url =~ s/--A--user_custom_two--B--/$VAR_user_custom_two/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--user_custom_three--B--/i) 
+			{
+			$VAR_user_custom_three = url_encode_umt($VAR_user_custom_three);
+			$enter_ingroup_url =~ s/--A--user_custom_three--B--/$VAR_user_custom_three/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--user_custom_four--B--/i) 
+			{
+			$VAR_user_custom_four = url_encode_umt($VAR_user_custom_four);
+			$enter_ingroup_url =~ s/--A--user_custom_four--B--/$VAR_user_custom_four/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--user_custom_five--B--/i) 
+			{
+			$VAR_user_custom_five = url_encode_umt($VAR_user_custom_five);
+			$enter_ingroup_url =~ s/--A--user_custom_five--B--/$VAR_user_custom_five/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--full_name--B--/i) 
+			{
+			$VAR_full_name = url_encode_umt($VAR_full_name);
+			$enter_ingroup_url =~ s/--A--full_name--B--/$VAR_full_name/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--user_group--B--/i) 
+			{
+			$VAR_user_group = url_encode_umt($VAR_user_group);
+			$enter_ingroup_url =~ s/--A--user_group--B--/$VAR_user_group/gi;
+			}
+		if ($enter_ingroup_url =~ /--A--group--B--|--A--campaign--B--|--A--campaign_id--B--/i) 
+			{
+			$VAR_campaign_id = url_encode_umt($VAR_campaign_id);
+			$enter_ingroup_url =~ s/--A--group--B--|--A--campaign--B--|--A--campaign_id--B--/$VAR_campaign_id/gi;
+			}
 		$parse_url = $enter_ingroup_url;
+		$parse_url =~ s/"/%22/gi;
+		$parse_url =~ s/`/%60/gi;
+		$parse_url =~ s/\\/%5C/gi;
+		$parse_url =~ s/\|/%7C/gi;
+		$parse_url =~ s/\+/%2B/gi;
+		$parse_url =~ s/ /+/gi;
 
 		$url_function = 'enter_ig';
 		##### END ENTER_INGROUP_URL function #####
@@ -848,71 +1068,237 @@ if (length($lead_id) > 0)
 				$naALT_url_address[$naALT] =~ s/--A--lead_id--B--/$VAR_lead_id/gi;
 				$naALT_url_address[$naALT] =~ s/--A--entry_date--B--/$VAR_entry_date/gi;
 				$naALT_url_address[$naALT] =~ s/--A--modify_date--B--/$VAR_modify_date/gi;
-				$naALT_url_address[$naALT] =~ s/--A--status--B--/$status/gi;
-				$naALT_url_address[$naALT] =~ s/--A--dispo--B--/$status/gi;
-				$naALT_url_address[$naALT] =~ s/--A--user--B--/$VAR_user/gi;
-				$naALT_url_address[$naALT] =~ s/--A--vendor_id--B--/$VAR_vendor_lead_code/gi;
-				$naALT_url_address[$naALT] =~ s/--A--vendor_lead_code--B--/$VAR_vendor_lead_code/gi;
-				$naALT_url_address[$naALT] =~ s/--A--source_id--B--/$VAR_source_id/gi;
 				$naALT_url_address[$naALT] =~ s/--A--list_id--B--/$VAR_list_id/gi;
-				$naALT_url_address[$naALT] =~ s/--A--list_name--B--/$list_name/gi;
-				$naALT_url_address[$naALT] =~ s/--A--list_description--B--/$list_description/gi;
-				$naALT_url_address[$naALT] =~ s/--A--phone_code--B--/$VAR_phone_code/gi;
-				$naALT_url_address[$naALT] =~ s/--A--phone_number--B--/$VAR_phone_number/gi;
-				$naALT_url_address[$naALT] =~ s/--A--title--B--/$VAR_title/gi;
-				$naALT_url_address[$naALT] =~ s/--A--first_name--B--/$VAR_first_name/gi;
-				$naALT_url_address[$naALT] =~ s/--A--middle_initial--B--/$VAR_middle_initial/gi;
-				$naALT_url_address[$naALT] =~ s/--A--last_name--B--/$VAR_last_name/gi;
-				$naALT_url_address[$naALT] =~ s/--A--address1--B--/$VAR_address1/gi;
-				$naALT_url_address[$naALT] =~ s/--A--address2--B--/$VAR_address2/gi;
-				$naALT_url_address[$naALT] =~ s/--A--address3--B--/$VAR_address3/gi;
-				$naALT_url_address[$naALT] =~ s/--A--city--B--/$VAR_city/gi;
-				$naALT_url_address[$naALT] =~ s/--A--state--B--/$VAR_state/gi;
-				$naALT_url_address[$naALT] =~ s/--A--province--B--/$VAR_province/gi;
-				$naALT_url_address[$naALT] =~ s/--A--postal_code--B--/$VAR_postal_code/gi;
-				$naALT_url_address[$naALT] =~ s/--A--country_code--B--/$VAR_country_code/gi;
-				$naALT_url_address[$naALT] =~ s/--A--gender--B--/$VAR_gender/gi;
-				$naALT_url_address[$naALT] =~ s/--A--date_of_birth--B--/$VAR_date_of_birth/gi;
-				$naALT_url_address[$naALT] =~ s/--A--alt_phone--B--/$VAR_alt_phone/gi;
-				$naALT_url_address[$naALT] =~ s/--A--email--B--/$VAR_email/gi;
-				$naALT_url_address[$naALT] =~ s/--A--security_phrase--B--/$VAR_security_phrase/gi;
-				$naALT_url_address[$naALT] =~ s/--A--comments--B--/$VAR_comments/gi;
-				$naALT_url_address[$naALT] =~ s/--A--called_count--B--/$VAR_called_count/gi;
-				$naALT_url_address[$naALT] =~ s/--A--last_local_call_time--B--/$VAR_last_local_call_time/gi;
-				$naALT_url_address[$naALT] =~ s/--A--rank--B--/$VAR_rank/gi;
-				$naALT_url_address[$naALT] =~ s/--A--owner--B--/$VAR_owner/gi;
-				$naALT_url_address[$naALT] =~ s/--A--dialed_number--B--/$VAR_phone_number/gi;
-				$naALT_url_address[$naALT] =~ s/--A--dialed_label--B--/$VAR_alt_dial/gi;
-				$naALT_url_address[$naALT] =~ s/--A--user_custom_one--B--/$VAR_user_custom_one/gi;
-				$naALT_url_address[$naALT] =~ s/--A--user_custom_two--B--/$VAR_user_custom_two/gi;
-				$naALT_url_address[$naALT] =~ s/--A--user_custom_three--B--/$VAR_user_custom_three/gi;
-				$naALT_url_address[$naALT] =~ s/--A--user_custom_four--B--/$VAR_user_custom_four/gi;
-				$naALT_url_address[$naALT] =~ s/--A--user_custom_five--B--/$VAR_user_custom_five/gi;
-				$naALT_url_address[$naALT] =~ s/--A--full_name--B--/$VAR_full_name/gi;
-				$naALT_url_address[$naALT] =~ s/--A--launch_user--B--/$user/gi;
 				$naALT_url_address[$naALT] =~ s/--A--did_id--B--/$VAR_did_id/gi;
-				$naALT_url_address[$naALT] =~ s/--A--did_extension--B--/$VAR_did_extension/gi;
-				$naALT_url_address[$naALT] =~ s/--A--did_pattern--B--/$VAR_did_pattern/gi;
-				$naALT_url_address[$naALT] =~ s/--A--did_description--B--/$VAR_did_description/gi;
 				$naALT_url_address[$naALT] =~ s/--A--closecallid--B--/$VAR_closecallid/gi;
 				$naALT_url_address[$naALT] =~ s/--A--uniqueid--B--/$VAR_uniqueid/gi;
 				$naALT_url_address[$naALT] =~ s/--A--call_id--B--/$VAR_call_id/gi;
-				$naALT_url_address[$naALT] =~ s/--A--user_group--B--/$VAR_user_group/gi;
-				$naALT_url_address[$naALT] =~ s/--A--campaign--B--/$VAR_campaign_id/gi;
-				$naALT_url_address[$naALT] =~ s/--A--campaign_id--B--/$VAR_campaign_id/gi;
-				$naALT_url_address[$naALT] =~ s/--A--group--B--/$VAR_campaign_id/gi;
 				$naALT_url_address[$naALT] =~ s/--A--function--B--/$function/gi;
 				$naALT_url_address[$naALT] =~ s/--A--SQLdate--B--/$now_date/gi;
-				$naALT_url_address[$naALT] =~ s/ /+/gi;
-				$naALT_url_address[$naALT] =~ s/&/\\&/gi;
+				$naALT_url_address[$naALT] =~ s/--A--dialed_number--B--/$VAR_phone_number/gi;
+				$naALT_url_address[$naALT] =~ s/--A--dialed_label--B--/$VAR_alt_dial/gi;
+				$naALT_url_address[$naALT] =~ s/--A--called_count--B--/$VAR_called_count/gi;
+				$naALT_url_address[$naALT] =~ s/--A--last_local_call_time--B--/$VAR_last_local_call_time/gi;
+
+				if ($naALT_url_address[$naALT] =~ /--A--launch_user--B--/i) 
+					{
+					$user = url_encode_umt($user);
+					$naALT_url_address[$naALT] =~ s/--A--launch_user--B--/$user/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--user--B--/i) 
+					{
+					$VAR_user = url_encode_umt($VAR_user);
+					$naALT_url_address[$naALT] =~ s/--A--user--B--/$VAR_user/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--dispo--B--|--A--status--B--/i) 
+					{
+					$VAR_status = url_encode_umt($VAR_status);
+					$naALT_url_address[$naALT] =~ s/--A--dispo--B--|--A--status--B--/$VAR_status/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--vendor_id--B--/i) 
+					{
+					$VAR_vendor_lead_code = url_encode_umt($VAR_vendor_lead_code);
+					$naALT_url_address[$naALT] =~ s/--A--vendor_id--B--/$VAR_vendor_lead_code/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--vendor_lead_code--B--/i) 
+					{
+					$VAR_vendor_lead_code = url_encode_umt($VAR_vendor_lead_code);
+					$naALT_url_address[$naALT] =~ s/--A--vendor_lead_code--B--/$VAR_vendor_lead_code/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--list_name--B--/i) 
+					{
+					$list_name = url_encode_umt($list_name);
+					$naALT_url_address[$naALT] =~ s/--A--list_name--B--/$list_name/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--list_description--B--/i) 
+					{
+					$list_description = url_encode_umt($list_description);
+					$naALT_url_address[$naALT] =~ s/--A--list_description--B--/$list_description/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--phone_number--B--/i) 
+					{
+					$VAR_phone_number = url_encode_umt($VAR_phone_number);
+					$naALT_url_address[$naALT] =~ s/--A--phone_number--B--/$VAR_phone_number/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--phone_code--B--/i) 
+					{
+					$VAR_phone_code = url_encode_umt($VAR_phone_code);
+					$naALT_url_address[$naALT] =~ s/--A--phone_code--B--/$VAR_phone_code/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--did_extension--B--/i) 
+					{
+					$VAR_did_extension = url_encode_umt($VAR_did_extension);
+					$naALT_url_address[$naALT] =~ s/--A--did_extension--B--/$VAR_did_extension/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--did_pattern--B--/i) 
+					{
+					$VAR_did_pattern = url_encode_umt($VAR_did_pattern);
+					$naALT_url_address[$naALT] =~ s/--A--did_pattern--B--/$VAR_did_pattern/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--did_description--B--/i) 
+					{
+					$VAR_did_description = url_encode_umt($VAR_did_description);
+					$naALT_url_address[$naALT] =~ s/--A--did_description--B--/$VAR_did_description/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--source_id--B--/i) 
+					{
+					$VAR_source_id = url_encode_umt($VAR_source_id);
+					$naALT_url_address[$naALT] =~ s/--A--source_id--B--/$VAR_source_id/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--title--B--/i) 
+					{
+					$VAR_title = url_encode_umt($VAR_title);
+					$naALT_url_address[$naALT] =~ s/--A--title--B--/$VAR_title/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--first_name--B--/i) 
+					{
+					$VAR_first_name = url_encode_umt($VAR_first_name);
+					$naALT_url_address[$naALT] =~ s/--A--first_name--B--/$VAR_first_name/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--middle_initial--B--/i) 
+					{
+					$VAR_middle_initial = url_encode_umt($VAR_middle_initial);
+					$naALT_url_address[$naALT] =~ s/--A--middle_initial--B--/$VAR_middle_initial/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--last_name--B--/i) 
+					{
+					$VAR_last_name = url_encode_umt($VAR_last_name);
+					$naALT_url_address[$naALT] =~ s/--A--last_name--B--/$VAR_last_name/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--address1--B--/i) 
+					{
+					$VAR_address1 = url_encode_umt($VAR_address1);
+					$naALT_url_address[$naALT] =~ s/--A--address1--B--/$VAR_address1/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--address2--B--/i) 
+					{
+					$VAR_address2 = url_encode_umt($VAR_address2);
+					$naALT_url_address[$naALT] =~ s/--A--address2--B--/$VAR_address2/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--address3--B--/i) 
+					{
+					$VAR_address3 = url_encode_umt($VAR_address3);
+					$naALT_url_address[$naALT] =~ s/--A--address3--B--/$VAR_address3/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--city--B--/i) 
+					{
+					$VAR_city = url_encode_umt($VAR_city);
+					$naALT_url_address[$naALT] =~ s/--A--city--B--/$VAR_city/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--state--B--/i) 
+					{
+					$VAR_state = url_encode_umt($VAR_state);
+					$naALT_url_address[$naALT] =~ s/--A--state--B--/$VAR_state/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--province--B--/i) 
+					{
+					$VAR_province = url_encode_umt($VAR_province);
+					$naALT_url_address[$naALT] =~ s/--A--province--B--/$VAR_province/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--postal_code--B--/i) 
+					{
+					$VAR_postal_code = url_encode_umt($VAR_postal_code);
+					$naALT_url_address[$naALT] =~ s/--A--postal_code--B--/$VAR_postal_code/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--country_code--B--/i) 
+					{
+					$VAR_country_code = url_encode_umt($VAR_country_code);
+					$naALT_url_address[$naALT] =~ s/--A--country_code--B--/$VAR_country_code/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--gender--B--/i) 
+					{
+					$VAR_gender = url_encode_umt($VAR_gender);
+					$naALT_url_address[$naALT] =~ s/--A--gender--B--/$VAR_gender/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--date_of_birth--B--/i) 
+					{
+					$VAR_date_of_birth = url_encode_umt($VAR_date_of_birth);
+					$naALT_url_address[$naALT] =~ s/--A--date_of_birth--B--/$VAR_date_of_birth/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--alt_phone--B--/i) 
+					{
+					$VAR_alt_phone = url_encode_umt($VAR_alt_phone);
+					$naALT_url_address[$naALT] =~ s/--A--alt_phone--B--/$VAR_alt_phone/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--email--B--/i) 
+					{
+					$VAR_email = url_encode_umt($VAR_email);
+					$naALT_url_address[$naALT] =~ s/--A--email--B--/$VAR_email/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--security_phrase--B--/i) 
+					{
+					$VAR_security_phrase = url_encode_umt($VAR_security_phrase);
+					$naALT_url_address[$naALT] =~ s/--A--security_phrase--B--/$VAR_security_phrase/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--comments--B--/i) 
+					{
+					$VAR_comments = url_encode_umt($VAR_comments);
+					$naALT_url_address[$naALT] =~ s/--A--comments--B--/$VAR_comments/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--rank--B--/i) 
+					{
+					$VAR_rank = url_encode_umt($VAR_rank);
+					$naALT_url_address[$naALT] =~ s/--A--rank--B--/$VAR_rank/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--owner--B--/i) 
+					{
+					$VAR_owner = url_encode_umt($VAR_owner);
+					$naALT_url_address[$naALT] =~ s/--A--owner--B--/$VAR_owner/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--user_custom_one--B--/i) 
+					{
+					$VAR_user_custom_one = url_encode_umt($VAR_user_custom_one);
+					$naALT_url_address[$naALT] =~ s/--A--user_custom_one--B--/$VAR_user_custom_one/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--user_custom_two--B--/i) 
+					{
+					$VAR_user_custom_two = url_encode_umt($VAR_user_custom_two);
+					$naALT_url_address[$naALT] =~ s/--A--user_custom_two--B--/$VAR_user_custom_two/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--user_custom_three--B--/i) 
+					{
+					$VAR_user_custom_three = url_encode_umt($VAR_user_custom_three);
+					$naALT_url_address[$naALT] =~ s/--A--user_custom_three--B--/$VAR_user_custom_three/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--user_custom_four--B--/i) 
+					{
+					$VAR_user_custom_four = url_encode_umt($VAR_user_custom_four);
+					$naALT_url_address[$naALT] =~ s/--A--user_custom_four--B--/$VAR_user_custom_four/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--user_custom_five--B--/i) 
+					{
+					$VAR_user_custom_five = url_encode_umt($VAR_user_custom_five);
+					$naALT_url_address[$naALT] =~ s/--A--user_custom_five--B--/$VAR_user_custom_five/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--full_name--B--/i) 
+					{
+					$VAR_full_name = url_encode_umt($VAR_full_name);
+					$naALT_url_address[$naALT] =~ s/--A--full_name--B--/$VAR_full_name/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--user_group--B--/i) 
+					{
+					$VAR_user_group = url_encode_umt($VAR_user_group);
+					$naALT_url_address[$naALT] =~ s/--A--user_group--B--/$VAR_user_group/gi;
+					}
+				if ($naALT_url_address[$naALT] =~ /--A--group--B--|--A--campaign--B--|--A--campaign_id--B--/i) 
+					{
+					$VAR_campaign_id = url_encode_umt($VAR_campaign_id);
+					$naALT_url_address[$naALT] =~ s/--A--group--B--|--A--campaign--B--|--A--campaign_id--B--/$VAR_campaign_id/gi;
+					}
 				$parse_url = $naALT_url_address[$naALT];
+				$parse_url =~ s/"/%22/gi;
+				$parse_url =~ s/`/%60/gi;
+				$parse_url =~ s/\\/%5C/gi;
+				$parse_url =~ s/\|/%7C/gi;
+				$parse_url =~ s/\+/%2B/gi;
+				$parse_url =~ s/ /+/gi;
 
 				$url_function = 'na_callurl';
 
 				### insert a new url log entry
 				$SQL_log = "$parse_url";
 				$SQL_log =~ s/;|\||\\//gi;
-				$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date='$now_date',url_type='$url_function',url='$SQL_log',url_response='';";
+				$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date='$now_date',url_type='$url_function',url=\"$SQL_log\",url_response='';";
 				$affected_rows = $dbhA->do($stmtA);
 				$stmtB = "SELECT LAST_INSERT_ID() LIMIT 1;";
 				$sthA = $dbhA->prepare($stmtB) or die "preparing: ",$dbhA->errstr;
@@ -926,8 +1312,8 @@ if (length($lead_id) > 0)
 				$sthA->finish();
 
 				$url = $parse_url;
-				$url =~ s/'/\\'/gi;
-				$url =~ s/"/\\"/gi;
+				$url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+				$url =~ s/([<>\$!])/\\$1/g;
 
 				my $secW = time();
 
@@ -935,7 +1321,7 @@ if (length($lead_id) > 0)
 				$dbhA->disconnect();
 
 				# request the web URL
-				`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX $url `;
+				`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX -- "$url" `;
 
 				# reconnect to the database to log response and response time
 				$dbhA = DBI->connect("DBI:mysql:$VARDB_database:$VARDB_server:$VARDB_port", "$VARDB_user", "$VARDB_pass")
@@ -1169,69 +1555,236 @@ if (length($lead_id) > 0)
 		$sc_call_url =~ s/--A--lead_id--B--/$VAR_lead_id/gi;
 		$sc_call_url =~ s/--A--entry_date--B--/$VAR_entry_date/gi;
 		$sc_call_url =~ s/--A--modify_date--B--/$VAR_modify_date/gi;
-		$sc_call_url =~ s/--A--status--B--/$VAR_dispo/gi;
-		$sc_call_url =~ s/--A--dispo--B--/$VAR_dispo/gi;
-		$sc_call_url =~ s/--A--user--B--/$VAR_user/gi;
-		$sc_call_url =~ s/--A--vendor_id--B--/$VAR_vendor_lead_code/gi;
-		$sc_call_url =~ s/--A--vendor_lead_code--B--/$VAR_vendor_lead_code/gi;
-		$sc_call_url =~ s/--A--source_id--B--/$VAR_source_id/gi;
 		$sc_call_url =~ s/--A--list_id--B--/$VAR_list_id/gi;
-		$sc_call_url =~ s/--A--list_name--B--/$list_name/gi;
-		$sc_call_url =~ s/--A--list_description--B--/$list_description/gi;
-		$sc_call_url =~ s/--A--phone_code--B--/$VAR_phone_code/gi;
-		$sc_call_url =~ s/--A--phone_number--B--/$VAR_phone_number/gi;
-		$sc_call_url =~ s/--A--title--B--/$VAR_title/gi;
-		$sc_call_url =~ s/--A--first_name--B--/$VAR_first_name/gi;
-		$sc_call_url =~ s/--A--middle_initial--B--/$VAR_middle_initial/gi;
-		$sc_call_url =~ s/--A--last_name--B--/$VAR_last_name/gi;
-		$sc_call_url =~ s/--A--address1--B--/$VAR_address1/gi;
-		$sc_call_url =~ s/--A--address2--B--/$VAR_address2/gi;
-		$sc_call_url =~ s/--A--address3--B--/$VAR_address3/gi;
-		$sc_call_url =~ s/--A--city--B--/$VAR_city/gi;
-		$sc_call_url =~ s/--A--state--B--/$VAR_state/gi;
-		$sc_call_url =~ s/--A--province--B--/$VAR_province/gi;
-		$sc_call_url =~ s/--A--postal_code--B--/$VAR_postal_code/gi;
-		$sc_call_url =~ s/--A--country_code--B--/$VAR_country_code/gi;
-		$sc_call_url =~ s/--A--gender--B--/$VAR_gender/gi;
-		$sc_call_url =~ s/--A--date_of_birth--B--/$VAR_date_of_birth/gi;
-		$sc_call_url =~ s/--A--alt_phone--B--/$VAR_alt_phone/gi;
-		$sc_call_url =~ s/--A--email--B--/$VAR_email/gi;
-		$sc_call_url =~ s/--A--security_phrase--B--/$VAR_security_phrase/gi;
-		$sc_call_url =~ s/--A--comments--B--/$VAR_comments/gi;
-		$sc_call_url =~ s/--A--called_count--B--/$VAR_called_count/gi;
-		$sc_call_url =~ s/--A--last_local_call_time--B--/$VAR_last_local_call_time/gi;
-		$sc_call_url =~ s/--A--rank--B--/$VAR_rank/gi;
-		$sc_call_url =~ s/--A--owner--B--/$VAR_owner/gi;
-		$sc_call_url =~ s/--A--dialed_number--B--/$VAR_phone_number/gi;
-		$sc_call_url =~ s/--A--dialed_label--B--/$VAR_alt_dial/gi;
-		$sc_call_url =~ s/--A--user_custom_one--B--/$VAR_user_custom_one/gi;
-		$sc_call_url =~ s/--A--user_custom_two--B--/$VAR_user_custom_two/gi;
-		$sc_call_url =~ s/--A--user_custom_three--B--/$VAR_user_custom_three/gi;
-		$sc_call_url =~ s/--A--user_custom_four--B--/$VAR_user_custom_four/gi;
-		$sc_call_url =~ s/--A--user_custom_five--B--/$VAR_user_custom_five/gi;
-		$sc_call_url =~ s/--A--full_name--B--/$VAR_full_name/gi;
-		$sc_call_url =~ s/--A--launch_user--B--/$user/gi;
 		$sc_call_url =~ s/--A--did_id--B--/$VAR_did_id/gi;
-		$sc_call_url =~ s/--A--did_extension--B--/$VAR_did_extension/gi;
-		$sc_call_url =~ s/--A--did_pattern--B--/$VAR_did_pattern/gi;
-		$sc_call_url =~ s/--A--did_description--B--/$VAR_did_description/gi;
 		$sc_call_url =~ s/--A--closecallid--B--/$VAR_closecallid/gi;
 		$sc_call_url =~ s/--A--uniqueid--B--/$VAR_uniqueid/gi;
 		$sc_call_url =~ s/--A--call_id--B--/$VAR_call_id/gi;
-		$sc_call_url =~ s/--A--user_group--B--/$VAR_user_group/gi;
-		$sc_call_url =~ s/--A--campaign--B--/$VAR_campaign_id/gi;
-		$sc_call_url =~ s/--A--campaign_id--B--/$VAR_campaign_id/gi;
-		$sc_call_url =~ s/--A--group--B--/$VAR_campaign_id/gi;
 		$sc_call_url =~ s/--A--function--B--/$function/gi;
+		$sc_call_url =~ s/--A--SQLdate--B--/$now_date/gi;
+		$sc_call_url =~ s/--A--dialed_number--B--/$VAR_phone_number/gi;
+		$sc_call_url =~ s/--A--dialed_label--B--/$VAR_alt_dial/gi;
+		$sc_call_url =~ s/--A--called_count--B--/$VAR_called_count/gi;
+		$sc_call_url =~ s/--A--last_local_call_time--B--/$VAR_last_local_call_time/gi;
 		$sc_call_url =~ s/--A--ivr_time--B--/$ivr_time/gi;
 		$sc_call_url =~ s/--A--talk_time--B--/$talk_time/gi;
 		$sc_call_url =~ s/--A--talk_time_min--B--/$talk_time_min/gi;
 		$sc_call_url =~ s/--A--SQLdate--B--/$now_date/gi;
 		$sc_call_url =~ s/--A--fronter--B--/$fronter/gi;
 		$sc_call_url =~ s/--A--closer--B--/$closer/gi;
-		if ($function !~ /POST$/) {$sc_call_url =~ s/ /+/gi;}
-		$sc_call_url =~ s/&/\\&/gi;
+
+		if ($sc_call_url =~ /--A--launch_user--B--/i) 
+			{
+			$user = url_encode_umt($user);
+			$sc_call_url =~ s/--A--launch_user--B--/$user/gi;
+			}
+		if ($sc_call_url =~ /--A--user--B--/i) 
+			{
+			$VAR_user = url_encode_umt($VAR_user);
+			$sc_call_url =~ s/--A--user--B--/$VAR_user/gi;
+			}
+		if ($sc_call_url =~ /--A--dispo--B--|--A--status--B--/i) 
+			{
+			$VAR_status = url_encode_umt($VAR_status);
+			$sc_call_url =~ s/--A--dispo--B--|--A--status--B--/$VAR_status/gi;
+			}
+		if ($sc_call_url =~ /--A--vendor_id--B--/i) 
+			{
+			$VAR_vendor_lead_code = url_encode_umt($VAR_vendor_lead_code);
+			$sc_call_url =~ s/--A--vendor_id--B--/$VAR_vendor_lead_code/gi;
+			}
+		if ($sc_call_url =~ /--A--vendor_lead_code--B--/i) 
+			{
+			$VAR_vendor_lead_code = url_encode_umt($VAR_vendor_lead_code);
+			$sc_call_url =~ s/--A--vendor_lead_code--B--/$VAR_vendor_lead_code/gi;
+			}
+		if ($sc_call_url =~ /--A--list_name--B--/i) 
+			{
+			$list_name = url_encode_umt($list_name);
+			$sc_call_url =~ s/--A--list_name--B--/$list_name/gi;
+			}
+		if ($sc_call_url =~ /--A--list_description--B--/i) 
+			{
+			$list_description = url_encode_umt($list_description);
+			$sc_call_url =~ s/--A--list_description--B--/$list_description/gi;
+			}
+		if ($sc_call_url =~ /--A--phone_number--B--/i) 
+			{
+			$VAR_phone_number = url_encode_umt($VAR_phone_number);
+			$sc_call_url =~ s/--A--phone_number--B--/$VAR_phone_number/gi;
+			}
+		if ($sc_call_url =~ /--A--phone_code--B--/i) 
+			{
+			$VAR_phone_code = url_encode_umt($VAR_phone_code);
+			$sc_call_url =~ s/--A--phone_code--B--/$VAR_phone_code/gi;
+			}
+		if ($sc_call_url =~ /--A--did_extension--B--/i) 
+			{
+			$VAR_did_extension = url_encode_umt($VAR_did_extension);
+			$sc_call_url =~ s/--A--did_extension--B--/$VAR_did_extension/gi;
+			}
+		if ($sc_call_url =~ /--A--did_pattern--B--/i) 
+			{
+			$VAR_did_pattern = url_encode_umt($VAR_did_pattern);
+			$sc_call_url =~ s/--A--did_pattern--B--/$VAR_did_pattern/gi;
+			}
+		if ($sc_call_url =~ /--A--did_description--B--/i) 
+			{
+			$VAR_did_description = url_encode_umt($VAR_did_description);
+			$sc_call_url =~ s/--A--did_description--B--/$VAR_did_description/gi;
+			}
+		if ($sc_call_url =~ /--A--source_id--B--/i) 
+			{
+			$VAR_source_id = url_encode_umt($VAR_source_id);
+			$sc_call_url =~ s/--A--source_id--B--/$VAR_source_id/gi;
+			}
+		if ($sc_call_url =~ /--A--title--B--/i) 
+			{
+			$VAR_title = url_encode_umt($VAR_title);
+			$sc_call_url =~ s/--A--title--B--/$VAR_title/gi;
+			}
+		if ($sc_call_url =~ /--A--first_name--B--/i) 
+			{
+			$VAR_first_name = url_encode_umt($VAR_first_name);
+			$sc_call_url =~ s/--A--first_name--B--/$VAR_first_name/gi;
+			}
+		if ($sc_call_url =~ /--A--middle_initial--B--/i) 
+			{
+			$VAR_middle_initial = url_encode_umt($VAR_middle_initial);
+			$sc_call_url =~ s/--A--middle_initial--B--/$VAR_middle_initial/gi;
+			}
+		if ($sc_call_url =~ /--A--last_name--B--/i) 
+			{
+			$VAR_last_name = url_encode_umt($VAR_last_name);
+			$sc_call_url =~ s/--A--last_name--B--/$VAR_last_name/gi;
+			}
+		if ($sc_call_url =~ /--A--address1--B--/i) 
+			{
+			$VAR_address1 = url_encode_umt($VAR_address1);
+			$sc_call_url =~ s/--A--address1--B--/$VAR_address1/gi;
+			}
+		if ($sc_call_url =~ /--A--address2--B--/i) 
+			{
+			$VAR_address2 = url_encode_umt($VAR_address2);
+			$sc_call_url =~ s/--A--address2--B--/$VAR_address2/gi;
+			}
+		if ($sc_call_url =~ /--A--address3--B--/i) 
+			{
+			$VAR_address3 = url_encode_umt($VAR_address3);
+			$sc_call_url =~ s/--A--address3--B--/$VAR_address3/gi;
+			}
+		if ($sc_call_url =~ /--A--city--B--/i) 
+			{
+			$VAR_city = url_encode_umt($VAR_city);
+			$sc_call_url =~ s/--A--city--B--/$VAR_city/gi;
+			}
+		if ($sc_call_url =~ /--A--state--B--/i) 
+			{
+			$VAR_state = url_encode_umt($VAR_state);
+			$sc_call_url =~ s/--A--state--B--/$VAR_state/gi;
+			}
+		if ($sc_call_url =~ /--A--province--B--/i) 
+			{
+			$VAR_province = url_encode_umt($VAR_province);
+			$sc_call_url =~ s/--A--province--B--/$VAR_province/gi;
+			}
+		if ($sc_call_url =~ /--A--postal_code--B--/i) 
+			{
+			$VAR_postal_code = url_encode_umt($VAR_postal_code);
+			$sc_call_url =~ s/--A--postal_code--B--/$VAR_postal_code/gi;
+			}
+		if ($sc_call_url =~ /--A--country_code--B--/i) 
+			{
+			$VAR_country_code = url_encode_umt($VAR_country_code);
+			$sc_call_url =~ s/--A--country_code--B--/$VAR_country_code/gi;
+			}
+		if ($sc_call_url =~ /--A--gender--B--/i) 
+			{
+			$VAR_gender = url_encode_umt($VAR_gender);
+			$sc_call_url =~ s/--A--gender--B--/$VAR_gender/gi;
+			}
+		if ($sc_call_url =~ /--A--date_of_birth--B--/i) 
+			{
+			$VAR_date_of_birth = url_encode_umt($VAR_date_of_birth);
+			$sc_call_url =~ s/--A--date_of_birth--B--/$VAR_date_of_birth/gi;
+			}
+		if ($sc_call_url =~ /--A--alt_phone--B--/i) 
+			{
+			$VAR_alt_phone = url_encode_umt($VAR_alt_phone);
+			$sc_call_url =~ s/--A--alt_phone--B--/$VAR_alt_phone/gi;
+			}
+		if ($sc_call_url =~ /--A--email--B--/i) 
+			{
+			$VAR_email = url_encode_umt($VAR_email);
+			$sc_call_url =~ s/--A--email--B--/$VAR_email/gi;
+			}
+		if ($sc_call_url =~ /--A--security_phrase--B--/i) 
+			{
+			$VAR_security_phrase = url_encode_umt($VAR_security_phrase);
+			$sc_call_url =~ s/--A--security_phrase--B--/$VAR_security_phrase/gi;
+			}
+		if ($sc_call_url =~ /--A--comments--B--/i) 
+			{
+			$VAR_comments = url_encode_umt($VAR_comments);
+			$sc_call_url =~ s/--A--comments--B--/$VAR_comments/gi;
+			}
+		if ($sc_call_url =~ /--A--rank--B--/i) 
+			{
+			$VAR_rank = url_encode_umt($VAR_rank);
+			$sc_call_url =~ s/--A--rank--B--/$VAR_rank/gi;
+			}
+		if ($sc_call_url =~ /--A--owner--B--/i) 
+			{
+			$VAR_owner = url_encode_umt($VAR_owner);
+			$sc_call_url =~ s/--A--owner--B--/$VAR_owner/gi;
+			}
+		if ($sc_call_url =~ /--A--user_custom_one--B--/i) 
+			{
+			$VAR_user_custom_one = url_encode_umt($VAR_user_custom_one);
+			$sc_call_url =~ s/--A--user_custom_one--B--/$VAR_user_custom_one/gi;
+			}
+		if ($sc_call_url =~ /--A--user_custom_two--B--/i) 
+			{
+			$VAR_user_custom_two = url_encode_umt($VAR_user_custom_two);
+			$sc_call_url =~ s/--A--user_custom_two--B--/$VAR_user_custom_two/gi;
+			}
+		if ($sc_call_url =~ /--A--user_custom_three--B--/i) 
+			{
+			$VAR_user_custom_three = url_encode_umt($VAR_user_custom_three);
+			$sc_call_url =~ s/--A--user_custom_three--B--/$VAR_user_custom_three/gi;
+			}
+		if ($sc_call_url =~ /--A--user_custom_four--B--/i) 
+			{
+			$VAR_user_custom_four = url_encode_umt($VAR_user_custom_four);
+			$sc_call_url =~ s/--A--user_custom_four--B--/$VAR_user_custom_four/gi;
+			}
+		if ($sc_call_url =~ /--A--user_custom_five--B--/i) 
+			{
+			$VAR_user_custom_five = url_encode_umt($VAR_user_custom_five);
+			$sc_call_url =~ s/--A--user_custom_five--B--/$VAR_user_custom_five/gi;
+			}
+		if ($sc_call_url =~ /--A--full_name--B--/i) 
+			{
+			$VAR_full_name = url_encode_umt($VAR_full_name);
+			$sc_call_url =~ s/--A--full_name--B--/$VAR_full_name/gi;
+			}
+		if ($sc_call_url =~ /--A--user_group--B--/i) 
+			{
+			$VAR_user_group = url_encode_umt($VAR_user_group);
+			$sc_call_url =~ s/--A--user_group--B--/$VAR_user_group/gi;
+			}
+		if ($sc_call_url =~ /--A--group--B--|--A--campaign--B--|--A--campaign_id--B--/i) 
+			{
+			$VAR_campaign_id = url_encode_umt($VAR_campaign_id);
+			$sc_call_url =~ s/--A--group--B--|--A--campaign--B--|--A--campaign_id--B--/$VAR_campaign_id/gi;
+			}
 		$parse_url = $sc_call_url;
+		$parse_url =~ s/"/%22/gi;
+		$parse_url =~ s/`/%60/gi;
+		$parse_url =~ s/\\/%5C/gi;
+		$parse_url =~ s/\|/%7C/gi;
+		$parse_url =~ s/\+/%2B/gi;
+		if ($function !~ /POST$/) {$parse_url =~ s/ /+/gi;}
 
 		$url_function = 'sc_callurl';
 		##### END Settings Container Call URL function #####
@@ -1423,65 +1976,236 @@ if (length($lead_id) > 0)
 				$scALT_url_address[$scALT] =~ s/--A--lead_id--B--/$VAR_lead_id/gi;
 				$scALT_url_address[$scALT] =~ s/--A--entry_date--B--/$VAR_entry_date/gi;
 				$scALT_url_address[$scALT] =~ s/--A--modify_date--B--/$VAR_modify_date/gi;
-				$scALT_url_address[$scALT] =~ s/--A--status--B--/$VAR_status/gi;
-				$scALT_url_address[$scALT] =~ s/--A--user--B--/$VAR_user/gi;
-				$scALT_url_address[$scALT] =~ s/--A--vendor_id--B--/$VAR_vendor_lead_code/gi;
-				$scALT_url_address[$scALT] =~ s/--A--vendor_lead_code--B--/$VAR_vendor_lead_code/gi;
-				$scALT_url_address[$scALT] =~ s/--A--source_id--B--/$VAR_source_id/gi;
 				$scALT_url_address[$scALT] =~ s/--A--list_id--B--/$VAR_list_id/gi;
-				$scALT_url_address[$scALT] =~ s/--A--list_name--B--/$list_name/gi;
-				$scALT_url_address[$scALT] =~ s/--A--list_description--B--/$list_description/gi;
-				$scALT_url_address[$scALT] =~ s/--A--phone_code--B--/$VAR_phone_code/gi;
-				$scALT_url_address[$scALT] =~ s/--A--phone_number--B--/$VAR_phone_number/gi;
-				$scALT_url_address[$scALT] =~ s/--A--title--B--/$VAR_title/gi;
-				$scALT_url_address[$scALT] =~ s/--A--first_name--B--/$VAR_first_name/gi;
-				$scALT_url_address[$scALT] =~ s/--A--middle_initial--B--/$VAR_middle_initial/gi;
-				$scALT_url_address[$scALT] =~ s/--A--last_name--B--/$VAR_last_name/gi;
-				$scALT_url_address[$scALT] =~ s/--A--address1--B--/$VAR_address1/gi;
-				$scALT_url_address[$scALT] =~ s/--A--address2--B--/$VAR_address2/gi;
-				$scALT_url_address[$scALT] =~ s/--A--address3--B--/$VAR_address3/gi;
-				$scALT_url_address[$scALT] =~ s/--A--city--B--/$VAR_city/gi;
-				$scALT_url_address[$scALT] =~ s/--A--state--B--/$VAR_state/gi;
-				$scALT_url_address[$scALT] =~ s/--A--province--B--/$VAR_province/gi;
-				$scALT_url_address[$scALT] =~ s/--A--postal_code--B--/$VAR_postal_code/gi;
-				$scALT_url_address[$scALT] =~ s/--A--country_code--B--/$VAR_country_code/gi;
-				$scALT_url_address[$scALT] =~ s/--A--gender--B--/$VAR_gender/gi;
-				$scALT_url_address[$scALT] =~ s/--A--date_of_birth--B--/$VAR_date_of_birth/gi;
-				$scALT_url_address[$scALT] =~ s/--A--alt_phone--B--/$VAR_alt_phone/gi;
-				$scALT_url_address[$scALT] =~ s/--A--email--B--/$VAR_email/gi;
-				$scALT_url_address[$scALT] =~ s/--A--security_phrase--B--/$VAR_security_phrase/gi;
-				$scALT_url_address[$scALT] =~ s/--A--comments--B--/$VAR_comments/gi;
-				$scALT_url_address[$scALT] =~ s/--A--called_count--B--/$VAR_called_count/gi;
-				$scALT_url_address[$scALT] =~ s/--A--last_local_call_time--B--/$VAR_last_local_call_time/gi;
-				$scALT_url_address[$scALT] =~ s/--A--rank--B--/$VAR_rank/gi;
-				$scALT_url_address[$scALT] =~ s/--A--owner--B--/$VAR_owner/gi;
-				$scALT_url_address[$scALT] =~ s/--A--dialed_number--B--/$VAR_phone_number/gi;
-				$scALT_url_address[$scALT] =~ s/--A--dialed_label--B--/$VAR_alt_dial/gi;
-				$scALT_url_address[$scALT] =~ s/--A--user_custom_one--B--/$VAR_user_custom_one/gi;
-				$scALT_url_address[$scALT] =~ s/--A--user_custom_two--B--/$VAR_user_custom_two/gi;
-				$scALT_url_address[$scALT] =~ s/--A--user_custom_three--B--/$VAR_user_custom_three/gi;
-				$scALT_url_address[$scALT] =~ s/--A--user_custom_four--B--/$VAR_user_custom_four/gi;
-				$scALT_url_address[$scALT] =~ s/--A--user_custom_five--B--/$VAR_user_custom_five/gi;
-				$scALT_url_address[$scALT] =~ s/--A--full_name--B--/$VAR_full_name/gi;
-				$scALT_url_address[$scALT] =~ s/--A--launch_user--B--/$user/gi;
 				$scALT_url_address[$scALT] =~ s/--A--did_id--B--/$VAR_did_id/gi;
-				$scALT_url_address[$scALT] =~ s/--A--did_extension--B--/$VAR_did_extension/gi;
-				$scALT_url_address[$scALT] =~ s/--A--did_pattern--B--/$VAR_did_pattern/gi;
-				$scALT_url_address[$scALT] =~ s/--A--did_description--B--/$VAR_did_description/gi;
 				$scALT_url_address[$scALT] =~ s/--A--closecallid--B--/$VAR_closecallid/gi;
 				$scALT_url_address[$scALT] =~ s/--A--uniqueid--B--/$VAR_uniqueid/gi;
 				$scALT_url_address[$scALT] =~ s/--A--call_id--B--/$VAR_call_id/gi;
-				$scALT_url_address[$scALT] =~ s/--A--user_group--B--/$VAR_user_group/gi;
-				$scALT_url_address[$scALT] =~ s/--A--campaign--B--/$VAR_campaign_id/gi;
-				$scALT_url_address[$scALT] =~ s/--A--campaign_id--B--/$VAR_campaign_id/gi;
-				$scALT_url_address[$scALT] =~ s/--A--group--B--/$VAR_campaign_id/gi;
 				$scALT_url_address[$scALT] =~ s/--A--function--B--/$function/gi;
+				$scALT_url_address[$scALT] =~ s/--A--SQLdate--B--/$now_date/gi;
+				$scALT_url_address[$scALT] =~ s/--A--dialed_number--B--/$VAR_phone_number/gi;
+				$scALT_url_address[$scALT] =~ s/--A--dialed_label--B--/$VAR_alt_dial/gi;
+				$scALT_url_address[$scALT] =~ s/--A--called_count--B--/$VAR_called_count/gi;
+				$scALT_url_address[$scALT] =~ s/--A--last_local_call_time--B--/$VAR_last_local_call_time/gi;
+				$scALT_url_address[$scALT] =~ s/--A--ivr_time--B--/$ivr_time/gi;
+				$scALT_url_address[$scALT] =~ s/--A--talk_time--B--/$talk_time/gi;
+				$scALT_url_address[$scALT] =~ s/--A--talk_time_min--B--/$talk_time_min/gi;
 				$scALT_url_address[$scALT] =~ s/--A--SQLdate--B--/$now_date/gi;
 				$scALT_url_address[$scALT] =~ s/--A--fronter--B--/$fronter/gi;
 				$scALT_url_address[$scALT] =~ s/--A--closer--B--/$closer/gi;
-				$scALT_url_address[$scALT] =~ s/ /+/gi;
-				$scALT_url_address[$scALT] =~ s/&/\\&/gi;
+
+				if ($scALT_url_address[$scALT] =~ /--A--launch_user--B--/i) 
+					{
+					$user = url_encode_umt($user);
+					$scALT_url_address[$scALT] =~ s/--A--launch_user--B--/$user/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--user--B--/i) 
+					{
+					$VAR_user = url_encode_umt($VAR_user);
+					$scALT_url_address[$scALT] =~ s/--A--user--B--/$VAR_user/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--dispo--B--|--A--status--B--/i) 
+					{
+					$VAR_status = url_encode_umt($VAR_status);
+					$scALT_url_address[$scALT] =~ s/--A--dispo--B--|--A--status--B--/$VAR_status/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--vendor_id--B--/i) 
+					{
+					$VAR_vendor_lead_code = url_encode_umt($VAR_vendor_lead_code);
+					$scALT_url_address[$scALT] =~ s/--A--vendor_id--B--/$VAR_vendor_lead_code/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--vendor_lead_code--B--/i) 
+					{
+					$VAR_vendor_lead_code = url_encode_umt($VAR_vendor_lead_code);
+					$scALT_url_address[$scALT] =~ s/--A--vendor_lead_code--B--/$VAR_vendor_lead_code/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--list_name--B--/i) 
+					{
+					$list_name = url_encode_umt($list_name);
+					$scALT_url_address[$scALT] =~ s/--A--list_name--B--/$list_name/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--list_description--B--/i) 
+					{
+					$list_description = url_encode_umt($list_description);
+					$scALT_url_address[$scALT] =~ s/--A--list_description--B--/$list_description/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--phone_number--B--/i) 
+					{
+					$VAR_phone_number = url_encode_umt($VAR_phone_number);
+					$scALT_url_address[$scALT] =~ s/--A--phone_number--B--/$VAR_phone_number/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--phone_code--B--/i) 
+					{
+					$VAR_phone_code = url_encode_umt($VAR_phone_code);
+					$scALT_url_address[$scALT] =~ s/--A--phone_code--B--/$VAR_phone_code/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--did_extension--B--/i) 
+					{
+					$VAR_did_extension = url_encode_umt($VAR_did_extension);
+					$scALT_url_address[$scALT] =~ s/--A--did_extension--B--/$VAR_did_extension/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--did_pattern--B--/i) 
+					{
+					$VAR_did_pattern = url_encode_umt($VAR_did_pattern);
+					$scALT_url_address[$scALT] =~ s/--A--did_pattern--B--/$VAR_did_pattern/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--did_description--B--/i) 
+					{
+					$VAR_did_description = url_encode_umt($VAR_did_description);
+					$scALT_url_address[$scALT] =~ s/--A--did_description--B--/$VAR_did_description/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--source_id--B--/i) 
+					{
+					$VAR_source_id = url_encode_umt($VAR_source_id);
+					$scALT_url_address[$scALT] =~ s/--A--source_id--B--/$VAR_source_id/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--title--B--/i) 
+					{
+					$VAR_title = url_encode_umt($VAR_title);
+					$scALT_url_address[$scALT] =~ s/--A--title--B--/$VAR_title/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--first_name--B--/i) 
+					{
+					$VAR_first_name = url_encode_umt($VAR_first_name);
+					$scALT_url_address[$scALT] =~ s/--A--first_name--B--/$VAR_first_name/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--middle_initial--B--/i) 
+					{
+					$VAR_middle_initial = url_encode_umt($VAR_middle_initial);
+					$scALT_url_address[$scALT] =~ s/--A--middle_initial--B--/$VAR_middle_initial/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--last_name--B--/i) 
+					{
+					$VAR_last_name = url_encode_umt($VAR_last_name);
+					$scALT_url_address[$scALT] =~ s/--A--last_name--B--/$VAR_last_name/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--address1--B--/i) 
+					{
+					$VAR_address1 = url_encode_umt($VAR_address1);
+					$scALT_url_address[$scALT] =~ s/--A--address1--B--/$VAR_address1/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--address2--B--/i) 
+					{
+					$VAR_address2 = url_encode_umt($VAR_address2);
+					$scALT_url_address[$scALT] =~ s/--A--address2--B--/$VAR_address2/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--address3--B--/i) 
+					{
+					$VAR_address3 = url_encode_umt($VAR_address3);
+					$scALT_url_address[$scALT] =~ s/--A--address3--B--/$VAR_address3/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--city--B--/i) 
+					{
+					$VAR_city = url_encode_umt($VAR_city);
+					$scALT_url_address[$scALT] =~ s/--A--city--B--/$VAR_city/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--state--B--/i) 
+					{
+					$VAR_state = url_encode_umt($VAR_state);
+					$scALT_url_address[$scALT] =~ s/--A--state--B--/$VAR_state/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--province--B--/i) 
+					{
+					$VAR_province = url_encode_umt($VAR_province);
+					$scALT_url_address[$scALT] =~ s/--A--province--B--/$VAR_province/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--postal_code--B--/i) 
+					{
+					$VAR_postal_code = url_encode_umt($VAR_postal_code);
+					$scALT_url_address[$scALT] =~ s/--A--postal_code--B--/$VAR_postal_code/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--country_code--B--/i) 
+					{
+					$VAR_country_code = url_encode_umt($VAR_country_code);
+					$scALT_url_address[$scALT] =~ s/--A--country_code--B--/$VAR_country_code/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--gender--B--/i) 
+					{
+					$VAR_gender = url_encode_umt($VAR_gender);
+					$scALT_url_address[$scALT] =~ s/--A--gender--B--/$VAR_gender/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--date_of_birth--B--/i) 
+					{
+					$VAR_date_of_birth = url_encode_umt($VAR_date_of_birth);
+					$scALT_url_address[$scALT] =~ s/--A--date_of_birth--B--/$VAR_date_of_birth/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--alt_phone--B--/i) 
+					{
+					$VAR_alt_phone = url_encode_umt($VAR_alt_phone);
+					$scALT_url_address[$scALT] =~ s/--A--alt_phone--B--/$VAR_alt_phone/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--email--B--/i) 
+					{
+					$VAR_email = url_encode_umt($VAR_email);
+					$scALT_url_address[$scALT] =~ s/--A--email--B--/$VAR_email/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--security_phrase--B--/i) 
+					{
+					$VAR_security_phrase = url_encode_umt($VAR_security_phrase);
+					$scALT_url_address[$scALT] =~ s/--A--security_phrase--B--/$VAR_security_phrase/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--comments--B--/i) 
+					{
+					$VAR_comments = url_encode_umt($VAR_comments);
+					$scALT_url_address[$scALT] =~ s/--A--comments--B--/$VAR_comments/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--rank--B--/i) 
+					{
+					$VAR_rank = url_encode_umt($VAR_rank);
+					$scALT_url_address[$scALT] =~ s/--A--rank--B--/$VAR_rank/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--owner--B--/i) 
+					{
+					$VAR_owner = url_encode_umt($VAR_owner);
+					$scALT_url_address[$scALT] =~ s/--A--owner--B--/$VAR_owner/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--user_custom_one--B--/i) 
+					{
+					$VAR_user_custom_one = url_encode_umt($VAR_user_custom_one);
+					$scALT_url_address[$scALT] =~ s/--A--user_custom_one--B--/$VAR_user_custom_one/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--user_custom_two--B--/i) 
+					{
+					$VAR_user_custom_two = url_encode_umt($VAR_user_custom_two);
+					$scALT_url_address[$scALT] =~ s/--A--user_custom_two--B--/$VAR_user_custom_two/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--user_custom_three--B--/i) 
+					{
+					$VAR_user_custom_three = url_encode_umt($VAR_user_custom_three);
+					$scALT_url_address[$scALT] =~ s/--A--user_custom_three--B--/$VAR_user_custom_three/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--user_custom_four--B--/i) 
+					{
+					$VAR_user_custom_four = url_encode_umt($VAR_user_custom_four);
+					$scALT_url_address[$scALT] =~ s/--A--user_custom_four--B--/$VAR_user_custom_four/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--user_custom_five--B--/i) 
+					{
+					$VAR_user_custom_five = url_encode_umt($VAR_user_custom_five);
+					$scALT_url_address[$scALT] =~ s/--A--user_custom_five--B--/$VAR_user_custom_five/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--full_name--B--/i) 
+					{
+					$VAR_full_name = url_encode_umt($VAR_full_name);
+					$scALT_url_address[$scALT] =~ s/--A--full_name--B--/$VAR_full_name/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--user_group--B--/i) 
+					{
+					$VAR_user_group = url_encode_umt($VAR_user_group);
+					$scALT_url_address[$scALT] =~ s/--A--user_group--B--/$VAR_user_group/gi;
+					}
+				if ($scALT_url_address[$scALT] =~ /--A--group--B--|--A--campaign--B--|--A--campaign_id--B--/i) 
+					{
+					$VAR_campaign_id = url_encode_umt($VAR_campaign_id);
+					$scALT_url_address[$scALT] =~ s/--A--group--B--|--A--campaign--B--|--A--campaign_id--B--/$VAR_campaign_id/gi;
+					}
 				$parse_url = $scALT_url_address[$scALT];
+				$parse_url =~ s/"/%22/gi;
+				$parse_url =~ s/`/%60/gi;
+				$parse_url =~ s/\\/%5C/gi;
+				$parse_url =~ s/\|/%7C/gi;
+				$parse_url =~ s/\+/%2B/gi;
+				$parse_url =~ s/ /+/gi;
 
 				if ($function =~ /REMOTE_AGENT_START_CALL_URL/)
 					{
@@ -1494,7 +2218,7 @@ if (length($lead_id) > 0)
 				### insert a new url log entry
 				$SQL_log = "$parse_url";
 				$SQL_log =~ s/;|\||\\//gi;
-				$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date='$now_date',url_type='$url_function',url='$SQL_log',url_response='';";
+				$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date='$now_date',url_type='$url_function',url=\"$SQL_log\",url_response='';";
 				$affected_rows = $dbhA->do($stmtA);
 				$stmtB = "SELECT LAST_INSERT_ID() LIMIT 1;";
 				$sthA = $dbhA->prepare($stmtB) or die "preparing: ",$dbhA->errstr;
@@ -1508,8 +2232,8 @@ if (length($lead_id) > 0)
 				$sthA->finish();
 
 				$url = $parse_url;
-				$url =~ s/'/\\'/gi;
-				$url =~ s/"/\\"/gi;
+				$url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+				$url =~ s/([<>\$!])/\\$1/g;
 
 				my $secW = time();
 
@@ -1517,7 +2241,7 @@ if (length($lead_id) > 0)
 				$dbhA->disconnect();
 
 				# request the web URL
-				`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX $url `;
+				`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX -- "$url" `;
 
 				# reconnect to the database to log response and response time
 				$dbhA = DBI->connect("DBI:mysql:$VARDB_database:$VARDB_server:$VARDB_port", "$VARDB_user", "$VARDB_pass")
@@ -1585,7 +2309,7 @@ if (length($lead_id) > 0)
 	### insert a new url log entry
 	$SQL_log = "$parse_url";
 	$SQL_log =~ s/;|\||\\//gi;
-	$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date='$now_date',url_type='$url_function',url='$SQL_log',url_response='';";
+	$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date='$now_date',url_type='$url_function',url=\"$SQL_log\",url_response='';";
 	$affected_rows = $dbhA->do($stmtA);
 	$stmtB = "SELECT LAST_INSERT_ID() LIMIT 1;";
 	$sthA = $dbhA->prepare($stmtB) or die "preparing: ",$dbhA->errstr;
@@ -1599,8 +2323,8 @@ if (length($lead_id) > 0)
 	$sthA->finish();
 
 	$url = $parse_url;
-	$url =~ s/'/\\'/gi;
-	$url =~ s/"/\\"/gi;
+	$url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+	$url =~ s/([<>\$!])/\\$1/g;
 
 	$post_data='';   $post_note='';
 	if ( ($function =~ /POST$/) && ( ($url =~ /\?/) || (length($post_headers) > 5) ) )
@@ -1619,7 +2343,7 @@ if (length($lead_id) > 0)
 	$dbhA->disconnect();
 
 	# request the web URL
-	`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX $url $post_data $post_headers `;
+	`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX "$url" $post_data $post_headers `;
 
 	# $post_note .= "|$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX $url $post_data  $post_headers ";
 
@@ -1725,5 +2449,20 @@ sub getTime
 	return ($sec,$min,$hour,$mday,$mon,$year);
 	}
 
-### End of subs
+# url_encode_umt usage:
+#   $var = url_encode_umt($var);
+# Returns: url-encoded variable
+sub url_encode_umt
+	{
+	my ($umt) = @_;
+	return '' unless defined $umt;
+	$umt =~ s/\+/%2B/gi;
+	$umt = encode_utf8($umt) if utf8::is_utf8($umt);
+    $umt =~ s{(%[^\p{L}\p{N}]{2})|([^\p{L}\p{N}\-_.~+ ])}
+		{
+        defined $1 ? $1 : sprintf("%%%02X", ord($2))
+		}ge;
+	return $umt;
+	}
 
+### End of subs

@@ -10,16 +10,17 @@
 #
 # NOTE: the machine this is run on must have a servers entry in the database
 #
-# Copyright (C) 2011  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 #
 # CHANGES
 # 101217-0515 - First build
 # 110418-0604 - Added dccsv52 format
 # 110420-0944 - Fixed file prefix issue with multiple processes running
+# 261130-1825 - Added zatab17 format
 #
 
-$version = '110418-0604';
+$version = '261130-1825';
 
 $secX = time();
 $MT[0]='';
@@ -150,7 +151,7 @@ if (length($ARGV[0])>1)
 		print "dccsv10:\n";
 		print "VENDOR_ID,FIRST_NAME,LAST_NAME,PHONE_1,PHONE_2,PHONE_3,PHONE_4,PHONE_5,PHONE_6,PHONE_7\n";
 		print "\"100998\",\"ANGELA    \",\"SMITH     \",\"3145551212\",\"3145551213\",\"3145551214\",\"0\",\"3145551215\",\"3145551216\",\"0\",\n\n";
-		print "dccsv43, dccsvref51, dccsv52, dccsvref52 and ncacsv39:\n";
+		print "dccsv43, dccsvref51, dccsv52, dccsvref52, ncacsv39 and zatab17:\n";
 		print "---format too confusing to list in the help screen---\n\n";
 
 		exit;
@@ -456,6 +457,180 @@ foreach(@FILES)
 			@m = split(/\|/, $number);
 
 			$format_set=0;
+
+
+			##### BEGIN zatab17 format #####
+			# This is the format for the zatab17 lead files <multi-lead insert format>
+			# Country-link	P-ID	Address-1	Ciry	State	ZIP-Code	First-Name	Last-Name	Phone-1	Phone-2	Phone-3	Phone-4	Phone-5	Address-2	Ciry	State	Zip
+			# https://xxx	4080440xxx	1 Main St	Albany	NY	11555	Jim	Allen	(347) 555-4742	(212) 555-1364	(718) 555-0909	(516) 555-2221	(718) 555-6835	1234 8th St	Albany	NY	11555
+
+
+			# field mappings:
+			#	$vendor_lead_code =		2  - P-ID
+			#	$source_id =			 <blank>
+			#	$first_name =			7  - first_name
+			#	$middle_initial =		 <blank>
+			#	$last_name =			8  - last_name
+			#	$address1 =				3 - Address-1
+			#	$address2 =				 <blank>
+			#	$address3 =				15,16,17 - City, State, Zip
+			#	$province =				14 - Address-2
+			#	$alt_phone =			 <blank>
+			#	$city =					4  - City
+			#	$state =				5  - State
+			#	$postal_code =			6  - zip
+			#	$security_phrase =		1  - Country-link
+			#	$email =				 <blank>
+			#	$title =				 <blank>
+			#	$country =				 <blank>
+			#	$gender =				 <blank>
+			#	$date_of_birth =		 <blank>
+			#	$comments =				 <blank>
+			#	$rank =					 <assigned by phone number type>
+			#	$owner =				 <assigned by phone number type>
+
+			if ( ($format =~ /zatab17/) && ($format_set < 1) )
+				{
+				$number = $raw_number;
+				chomp($number);
+				$number =~ s/\t/\|/gi;
+				$number =~ s/\'|\t|\r|\n|\l//gi;
+				$number =~ s/\'|\t|\r|\n|\l//gi;
+				$number =~ s/\",,,,,,,\"/\|\|\|\|\|\|\|/gi;
+				$number =~ s/\",,,,,,\"/\|\|\|\|\|\|/gi;
+				$number =~ s/\",,,,,\"/\|\|\|\|\|/gi;
+				$number =~ s/\",,,,\"/\|\|\|\|/gi;
+				$number =~ s/\",,,\"/\|\|\|/gi;
+				$number =~ s/\",,\"/\|\|/gi;
+				$number =~ s/\",\"/\|/gi;
+				$number =~ s/,\"/\|/gi;
+				$number =~ s/\",/\|/gi;
+				$number =~ s/,/\|/gi;
+				$number =~ s/\"//gi;
+				@m = split(/\|/, $number);
+
+				if ($DBX) {print "zatab17($a) -   $number\n";}
+
+			#	$vendor_lead_code =		2  - P-ID
+			#	$source_id =			 <blank>
+			#	$first_name =			7  - first_name
+			#	$middle_initial =		 <blank>
+			#	$last_name =			8  - last_name
+			#	$address1 =				3 - Address-1
+			#	$address2 =				 <blank>
+			#	$address3 =				15,16,17 - City, State, Zip
+			#	$province =				14 - Address-2
+			#	$alt_phone =			 <blank>
+			#	$city =					4  - City
+			#	$state =				5  - State
+			#	$postal_code =			6  - zip
+			#	$security_phrase =		1  - Country-link
+
+				$vendor_lead_code =		$m[1];		chomp($vendor_lead_code);	# P-ID
+				$source_id =			'';			chomp($source_id);	# uniqueid
+				$list_id =				'939';
+				$phone_code =			'1';
+				$first_name =			$m[6];		chomp($first_name);
+				$middle_initial =		'';
+				$last_name =			$m[7];		chomp($last_name);
+				$address1 =				$m[2];	# Address-1
+				$address2 =				'';
+				$address3 =				"$m[14], $m[15] $m[16]";	# City, State, Zip
+				$province =				$m[13];	# address-2
+				$alt_phone =			'';
+				$city =					$m[3];	# city
+				$state =				$m[4];	# folderid
+				$postal_code =			$m[5];		chomp($postal_code);	$postal_code =~ s/\D//gi;	# zip
+				$security_phrase =		$m[0];		chomp($security_phrase);	# Country-link
+				$phone_number =			$m[8];
+					$USarea = 			substr($phone_number, 0, 3);
+				$email =				'';
+				$title =				'';
+				$country =				'';
+				$gender =				'';
+				$date_of_birth =		'';
+				$comments =				'';
+				$called_count =			'0';
+				$status =				'NEW';
+				$insert_date =			$pulldate0;
+				$rank =					'';
+				$owner =				'';
+				$entry_date =			'';
+				$multi_alt_phones =		'';
+				$phone_found=0;
+
+				# Phone-1
+				if (length($m[8]) > 9) 
+					{
+					$phone_number =			$m[8];	$phone_number =~ s/\D//gi;
+						$USarea = 			substr($phone_number, 0, 3);
+					$rank =					'1';
+					$owner =				'phone1';
+						&cid_state_areacode;		# lookup areacode-state-based CID
+					print Pout "$vendor_lead_code|$source_id|$list_id|$phone_code|$phone_number|$title|$first_name|$middle|$last_name|$address1|$address2|$address3|$city|$state|$province|$postal_code|$country|$gender|$date_of_birth|$alt_phone|$email|$security_phrase|$owner|$called_count|$status|$entry_date|$rank|$owner|\n";
+					$b++;   $phone_found++;
+					if ($DBX) {print "     $b|$phone_found -   $a|$phone_number|$city|$rank|$owner|$vendor_lead_code|$source_id\n";}
+					}
+				# Phone-2
+				if (length($m[9]) > 9) 
+					{
+					$phone_number =			$m[9];	$phone_number =~ s/\D//gi;
+						$USarea = 			substr($phone_number, 0, 3);
+					$rank =					'1';
+					$owner =				'phone2';
+						&cid_state_areacode;		# lookup areacode-state-based CID
+					print Pout "$vendor_lead_code|$source_id|$list_id|$phone_code|$phone_number|$title|$first_name|$middle|$last_name|$address1|$address2|$address3|$city|$state|$province|$postal_code|$country|$gender|$date_of_birth|$alt_phone|$email|$security_phrase|$owner|$called_count|$status|$entry_date|$rank|$owner|\n";
+					$b++;   $phone_found++;
+					if ($DBX) {print "     $b|$phone_found -   $a|$phone_number|$city|$rank|$owner|$vendor_lead_code|$source_id\n";}
+					}
+				# Phone-3
+				if (length($m[10]) > 9) 
+					{
+					$phone_number =			$m[10];	$phone_number =~ s/\D//gi;
+						$USarea = 			substr($phone_number, 0, 3);
+					$rank =					'1';
+					$owner =				'phone3';
+						&cid_state_areacode;		# lookup areacode-state-based CID
+					print Pout "$vendor_lead_code|$source_id|$list_id|$phone_code|$phone_number|$title|$first_name|$middle|$last_name|$address1|$address2|$address3|$city|$state|$province|$postal_code|$country|$gender|$date_of_birth|$alt_phone|$email|$security_phrase|$owner|$called_count|$status|$entry_date|$rank|$owner|\n";
+					$b++;   $phone_found++;
+					if ($DBX) {print "     $b|$phone_found -   $a|$phone_number|$city|$rank|$owner|$vendor_lead_code|$source_id\n";}
+					}
+				# Phone-4
+				if (length($m[11]) > 9) 
+					{
+					$phone_number =			$m[11];	$phone_number =~ s/\D//gi;
+						$USarea = 			substr($phone_number, 0, 3);
+					$rank =					'1';
+					$owner =				'phone4';
+						&cid_state_areacode;		# lookup areacode-state-based CID
+					print Pout "$vendor_lead_code|$source_id|$list_id|$phone_code|$phone_number|$title|$first_name|$middle|$last_name|$address1|$address2|$address3|$city|$state|$province|$postal_code|$country|$gender|$date_of_birth|$alt_phone|$email|$security_phrase|$owner|$called_count|$status|$entry_date|$rank|$owner|\n";
+					$b++;   $phone_found++;
+					if ($DBX) {print "     $b|$phone_found -   $a|$phone_number|$city|$rank|$owner|$vendor_lead_code|$source_id\n";}
+					}
+				# Phone-5
+				if (length($m[12]) > 9) 
+					{
+					$phone_number =			$m[12];	$phone_number =~ s/\D//gi;
+						$USarea = 			substr($phone_number, 0, 3);
+					$rank =					'1';
+					$owner =				'phone5';
+						&cid_state_areacode;		# lookup areacode-state-based CID
+					print Pout "$vendor_lead_code|$source_id|$list_id|$phone_code|$phone_number|$title|$first_name|$middle|$last_name|$address1|$address2|$address3|$city|$state|$province|$postal_code|$country|$gender|$date_of_birth|$alt_phone|$email|$security_phrase|$owner|$called_count|$status|$entry_date|$rank|$owner|\n";
+					$b++;   $phone_found++;
+					if ($DBX) {print "     $b|$phone_found -   $a|$phone_number|$city|$rank|$owner|$vendor_lead_code|$source_id\n";}
+					}
+
+
+				if ($phone_found < 1) 
+					{
+					if ($DB) {print "No-Phone entry: $a|$vendor_lead_code|$source_id\n";}
+					$c++;
+					}
+				$format_set++;
+				}
+			##### END zatab17 format #####
+
+
 
 
 			##### BEGIN ncacsv31 format #####

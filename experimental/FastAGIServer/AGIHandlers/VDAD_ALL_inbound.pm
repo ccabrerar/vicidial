@@ -281,9 +281,11 @@ package AGIHandlers::VDAD_ALL_inbound;
 # 251020-0836 - Added code for recording_dtmf_muting, fix for stereo call recording
 # 260403-2249 - Added vicidial_max_inbound_cache logging
 # 260729-0102 - Added address2 variable population
+# 261203-1034 - Fix for special characters in URL variables, fix for hangup detection
 #
+
 our $script = 'VDAD_ALL_inbound.pm';
-our $build = '260807-1245';
+our $build = '261203-1034';
 our $fagi_channel = '';
 our $AGI = '';
 
@@ -319,6 +321,7 @@ sub run {
 	$fagi_channel = $channel;
 
 	# get runtime arguments
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	my $agi_arg_str =  $AGI->get_variable('AGIARGS');
 
 	my $call_handle_method		= '';
@@ -784,7 +787,9 @@ sub run {
 			$VCcallerid = $JqueryCID;
 			### set the new call callerid to track the call
 			$Jnewcallerid = "\"$JqueryCID <$phone_number>\"";
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->set_callerid($Jnewcallerid);
+			print STDERR "Setting CID \"$newcallerid\"\n";
 			if ($AGILOG) {$agi_string = "callerID changed: $Jnewcallerid";   &agi_output;}
 			}
 		### allow for outbound auto-dial calls or previous in-group calls passed through call menus
@@ -815,7 +820,9 @@ sub run {
 		#	$PADlead_id = sprintf("%010s", $insert_lead_id);	while (length($PADlead_id) > 10) {chop($PADlead_id);}
 		#	$YqueryCID = "Y$CIDdate$PADlead_id";
 			$Jnewcallerid = "\"$callerid <$phone_number>\"";
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->set_callerid($Jnewcallerid);
+			print STDERR "Setting CID \"$newcallerid\"\n";
 
 			if ($AGILOG) {$agi_string = "Lead ID found: $insert_lead_id|$phone_number|   |$Jnewcallerid|";   &agi_output;}
 			}
@@ -895,14 +902,20 @@ sub run {
 				if ($Pseudo_duplicate_count > 0)
 					{
 					if ($AGILOG) {$agi_string = "+++++ INBOUND LOCAL DUPLICATE: EXITING- $priority";   &agi_output;}
-					exit;
+
+					cleanup_db();
+
+					return;
 					}
 				}
 			}
 		else
 			{
 			if ($AGILOG) {$agi_string = "+++++ VDAD START LOCAL CHANNEL: EXITING- $priority";   &agi_output;}
-			exit;
+
+			cleanup_db();
+
+			return;
 			}
 		}
 
@@ -935,7 +948,11 @@ sub run {
 		$LOCAL_GMT_OFF_STD = $SERVER_GMT;
 
 		if ($isdst) {$LOCAL_GMT_OFF++;}
-		if ($DB) {print "SEED TIME  $now_date_epoch      :   $year-$mon-$mday $hour:$min:$sec  LOCAL GMT OFFSET NOW: $LOCAL_GMT_OFF\n";}
+		if ($DB) 
+			{ 
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+			$AGI->verbose("SEED TIME  $now_date_epoch      :   $year-$mon-$mday $hour:$min:$sec  LOCAL GMT OFFSET NOW: $LOCAL_GMT_OFF");
+			}
 
 		$cbc++;
 		}
@@ -1145,7 +1162,7 @@ sub run {
 			if ( (length($in_queue_nanque_exceptions) > 0) && ($in_queue_nanque_exceptions !~ /^DISABLED$/) ) 
 				{
 				$stmtA = "SELECT container_entry FROM vicidial_settings_containers where container_id='$in_queue_nanque_exceptions';";
-				if ($DBX) {print "   |$stmtA|\n";}
+				if ($DBX && $AGILOG) {$agi_string = "   |$stmtA|"; &agi_output;}
 				$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 				$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
 				$sthArows=$sthA->rows;
@@ -1183,6 +1200,7 @@ sub run {
 	# If answer signal config is enabled and the in-group is set to send one, send an Answer signal
 	if ( ($inbound_answer_config > 0) && ($answer_signal !~ /NONE|ROUTE/i) ) 
 		{
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$AGI->answer();
 		if ($AGILOG) {$agi_string = "   Answering call: - $channel|$answer_signal";   &agi_output;}
 		}
@@ -1191,7 +1209,7 @@ sub run {
 	if ( ($populate_lead_source =~ /INBOUND_DID/) || ($populate_lead_vendor =~ /INBOUND_DID/) )
 		{
 		$stmtA = "SELECT extension FROM vicidial_did_log where uniqueid='$uniqueid' and call_date > \"$timeTWENTYFOURhoursAGO\" order by call_date desc limit 1;";
-		if ($DBX) {print "   |$stmtA|\n";}
+		if ($DBX && $AGILOG) {$agi_string = "   |$stmtA|"; &agi_output;}
 		$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 		$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
 		$sthArows=$sthA->rows;
@@ -1205,6 +1223,7 @@ sub run {
 		}
 
 	# When VID or VIDPROMPT, methods are not used, no Vendor Lead Code can be supplied. Fill it with inbound_number
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$igvendorid = $AGI->get_variable('igvendorid');
 	if ( ($call_handle_method !~ /^VID/) && (length($igvendorid) < 1) )
 		{
@@ -1260,7 +1279,7 @@ sub run {
 		if ($AGILOG) {$agi_string = "Checking for Drop Call Seconds Override |$drop_call_seconds_override|$callerid|$channel_group|   Current drop sec: |$DROP_TIME|";   &agi_output;}
 		# example entry: "ALLDAYS,1200,1300,600", day-of-week,start-time,end-time,drop-seconds-override
 		$stmtA = "SELECT container_entry FROM vicidial_settings_containers where container_id='$drop_call_seconds_override';";
-		if ($DBX) {print "   |$stmtA|\n";}
+		if ($DBX && $AGILOG) {$agi_string = "   |$stmtA|"; &agi_output;}
 		$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 		$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
 		$sthArows=$sthA->rows;
@@ -1326,7 +1345,7 @@ sub run {
 	if (length($ct_holidays) > 2)
 		{
 		$stmtA = "SELECT count(*) from vicidial_call_time_holidays where holiday_date='$YMD' and holiday_status='ACTIVE';";
-		if ($DBX) {print "   |$stmtA|\n";}
+		if ($DBX && $AGILOG) {$agi_string = "   |$stmtA|"; &agi_output;}
 		$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 		$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
 		@aryA = $sthA->fetchrow_array;
@@ -1344,7 +1363,7 @@ sub run {
 				if (length($holiday_rules[$b])>1)
 					{
 					$stmtA = "SELECT holiday_id,holiday_date,holiday_name,ct_default_start,ct_default_stop,default_afterhours_filename_override,holiday_method from vicidial_call_time_holidays where holiday_id='$holiday_rules[$b]' and holiday_status='ACTIVE' and holiday_date='$YMD' order by ct_default_start asc;";
-					if ($DBX) {print "   |$stmtA|\n";}
+					if ($DBX && $AGILOG) {$agi_string = "   |$stmtA|"; &agi_output;}
 					$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 					$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
 					$sthArows=$sthA->rows;
@@ -1400,6 +1419,7 @@ sub run {
 	### if channel variables for state and/or postal_code have been populated, grab them for use when new lead is inserted
 	$UPDATEstateSQL='';
 	$INSERTstateSQLa='';   $INSERTstateSQLb='';
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$state = $AGI->get_variable('state');
 	if (length($state) > 0)
 		{
@@ -1408,6 +1428,7 @@ sub run {
 		$INSERTstateSQLb=",'$state'";
 		}
 	$INSERTpostal_codeSQLa='';   $INSERTpostal_codeSQLb='';
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$postal_code = $AGI->get_variable('postal_code');
 	if (length($postal_code) > 0)
 		{
@@ -1415,6 +1436,7 @@ sub run {
 		$INSERTpostal_codeSQLa=',postal_code';
 		$INSERTpostal_codeSQLb=",'$postal_code'";
 		}
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$source_id = $AGI->get_variable('source_id');
 	if (length($source_id) > 0)
 		{
@@ -1431,6 +1453,7 @@ sub run {
 		if ($populate_lead_source =~ /DISABLED/) 
 			{$source_id = 'VDCL';}
 		}
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$address2 = $AGI->get_variable('address2');
 	$address2_sql_a='';   $address2_sql_b='';
 	if (length($address2) > 0)
@@ -1489,7 +1512,9 @@ sub run {
 		}
 	else
 		{
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$AGI->stream_file('sip-silence');
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$AGI->stream_file('sip-silence');
 		}
 
@@ -1502,6 +1527,7 @@ sub run {
 
 	if ($call_handle_method =~ /^VIDPROMPT/)
 		{
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$vendor_lead_code = $AGI->get_variable('vendor_lead_code');
 		if ( ($AGILOG) && (length($vendor_lead_code)>0) ) {$agi_string = "vendor id AGI variable:    |$vendor_lead_code|";   &agi_output;}
 
@@ -2104,10 +2130,10 @@ sub run {
 				{
 				$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
 				if ($action_xfer_cid =~ /CLOSER/)
-						{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+					{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->set_callerid($newcallerid);
 				print STDERR "Setting CID \"$newcallerid\"\n";
-				checkresult($result);
 				if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 				$DROPexten =	's';
 				$ext_context =	$after_hours_callmenu;
@@ -2117,7 +2143,7 @@ sub run {
 					$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 					 or die "Couldn't connect to database: " . DBI->errstr;
 
-					if ($DBX) {print "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+					if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 
 					$stmtB = "INSERT INTO queue_log SET `partition`='P01',time_id='$now_date_epoch',call_id='$uniqueid',queue='NONE',agent='NONE',verb='INFO',data1='IVRSTART',data2='$phone_number',data3='$channel_group',serverid='$queuemetrics_log_id';";
 					$Baffected_rows = $dbhB->do($stmtB);
@@ -2144,9 +2170,9 @@ sub run {
 				$DROPexten = "$after_hours_exten";
 
 				$newcallerid = "\"$callerid <$transfer_cid>\"";
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->set_callerid($newcallerid);
 				print STDERR "Setting CID \"$newcallerid\"\n";
-				checkresult($result);
 				if ($AGILOG) {$agi_string = "callerID changed: \"$callerid\" \<$transfer_cid\>";   &agi_output;}
 				}
 			if ($after_hours_action =~ /VOICEMAIL|VMAIL_NO_INST/)
@@ -2187,9 +2213,9 @@ sub run {
 					$sthA->finish();
 					}
 				$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->set_callerid($newcallerid);
 				print STDERR "Setting CID \"$newcallerid\"\n";
-				checkresult($result);
 				if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 				if ($after_hours_action =~ /VMAIL_NO_INST/) 
 					{$voicemail_dump_exten = $voicemail_dump_exten_no_inst;}
@@ -2208,13 +2234,16 @@ sub run {
 				# If answer signal config is enabled and the in-group is set to send one at ROUTE, send an Answer signal
 				if ( ($inbound_answer_config > 0) and ($answer_signal =~ /ROUTE/i) ) 
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->answer();
 					if ($AGILOG) {$agi_string = "   Answering call: - $channel|$answer_signal";   &agi_output;}
 					}
 
 				if ($no_delay_call_route =~ /N/)
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence'); # stop music-on-hold process
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
 					### sleep for 99 hundredths of a second
 					usleep(1*990*1000);
@@ -2226,22 +2255,23 @@ sub run {
 					}
 				else
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
 					}
 
 				if ($AGILOG) {$agi_string = "exiting the VDAD app after hours, transferring call to $DROPexten";   &agi_output;}
-				print "SET CONTEXT $ext_context\n";
-					$result = <STDIN>;
-					checkresult($result);
-				print "SET EXTENSION $DROPexten\n";
-					$result = <STDIN>;
-					checkresult($result);
-				print "SET PRIORITY 1\n";
-					$result = <STDIN>;
-					checkresult($result);
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+				$AGI->exec('Goto', "$ext_context,$DROPexten,1");
+
+				cleanup_db();
+
+				return;
 				}
 			}
 
@@ -2257,7 +2287,9 @@ sub run {
 			{
 			if (length($after_hours_message_filename) > 0)
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence');
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence');
 				if ($after_hours_message_filename =~ /\|/)
 					{
@@ -2267,13 +2299,17 @@ sub run {
 						{
 						if (length($after_hours_message_filename_array[$w])>0)
 							{
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file("$after_hours_message_filename_array[$w]");
 							}
 						$w++;
 						}
 					}
 				else
-					{$AGI->stream_file("$after_hours_message_filename");}
+					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+					$AGI->stream_file("$after_hours_message_filename");
+					}
 				}
 			### sleep for 99 hundredths of a second
 			usleep(1*990*1000);
@@ -2285,9 +2321,8 @@ sub run {
 			if ($AGILOG) {$agi_string = "--  AH VDCL call_hungup after hours: |$VHqueryCID|$VDADconf_exten|$channel|insert to vicidial_manager";   &agi_output;}
 			}
 
-		$dbhA->disconnect();
-
-		exit;
+		cleanup_db();
+		return;
 
 		}
 	##### END AFTER HOURS CHECK #####
@@ -2316,13 +2351,17 @@ sub run {
 				{
 				if (length($welcome_message_filename_array[$w])>0)
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file("$welcome_message_filename_array[$w]");
 					}
 				$w++;
 				}
 			}
 		else
-			{$AGI->stream_file("$welcome_message_filename");}
+			{
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+			$AGI->stream_file("$welcome_message_filename");
+			}
 		}
 	if ($play_welcome_message =~ /IF_WAIT_ONLY/)
 		{$if_wait_play_welcome=1;}
@@ -2337,8 +2376,11 @@ sub run {
 		{
 		$digits_to_collect=1;
 
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$AGI->stream_file('sip-silence');
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$AGI->stream_file('sip-silence');
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$AGI->stream_file('silence');
 
 		$digit='';
@@ -2347,11 +2389,13 @@ sub run {
 		undef $interrupt_digit;
 		$digit_loop_counter=0;
 
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$interrupt_digit = $AGI->stream_file('sip-silence',"$inbound_survey_accept_digit");
 
 		$interrupt_digit='';
 		undef $interrupt_digit;
 
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$interrupt_digit = $AGI->stream_file("$inbound_survey_filename","$inbound_survey_accept_digit");
 
 		if ($AGILOG) {$agi_string = "interrupt_digit |$interrupt_digit|    |$inbound_survey_filename|";   &agi_output;}
@@ -2378,6 +2422,7 @@ sub run {
 
 		while ( ($digit_loop_counter < $digits_to_collect) )
 			{
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$digit = chr($AGI->wait_for_digit('5000'));  # wait 5 seconds for input or until the key is pressed
 			if ($digit =~ /\d/)
 				{
@@ -2446,7 +2491,9 @@ sub run {
 	$VCcallerid = $YqueryCID;
 	### set the callerid 
 	$Ynewcallerid = "\"$YqueryCID <$originalCID>\"";
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$AGI->set_callerid($Ynewcallerid);
+	print STDERR "Setting CID \"$newcallerid\"\n";
 	if ($AGILOG) {$agi_string = "callerID changed: $Ynewcallerid";   &agi_output;}
 
 	if ($call_handle_method =~ /DIGITID$/)
@@ -2522,7 +2569,7 @@ sub run {
 		$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 		 or die "Couldn't connect to database: " . DBI->errstr;
 
-		if ($DBX) {print "CONNECTED TO DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+		if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 
 		$stmtB = "INSERT INTO queue_log SET `partition`='P01',time_id='$now_date_epoch',call_id='$YqueryCID',queue='$channel_group',agent='NONE',verb='ENTERQUEUE',data2='$data2',serverid='$queuemetrics_log_id';";
 		$Baffected_rows = $dbhB->do($stmtB);
@@ -2741,6 +2788,7 @@ sub run {
 					%ast_ver_str = parse_asterisk_version($asterisk_version);
 					if (( $ast_ver_str{major} = 1 ) && ($ast_ver_str{minor} < 6))
 						{
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->exec("StopMonitor wav|$PATHmonitor/MIX/$CLfilename");
 						}
 					else
@@ -2748,10 +2796,12 @@ sub run {
 						if ( ($ast_ver_str{major} > 20) || ($SSrecording_dtmf_muting > 0) )
 							{
 							# Deprecation of "Monitor" application after Asterisk 20
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->exec("StopMixMonitor","");
 							}
 						else
 							{
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->exec("StopMonitor","wav,$PATHmonitor/MIX/$CLfilename");
 							}
 						}
@@ -2894,20 +2944,38 @@ sub run {
 		### END check for In-Queue No Agent No Queue(in_queue_nanque)
 
 
-		$channel_status = $AGI->channel_status("$channel");
+		# Check if the channel has hungup
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+		$channel_status = $AGI->channel_status();
+
+		if (!defined($channel_status) ) { $channel_status =  -1000; } 
 		if ($channel_status < 1)
 			{
+			# Asterisk can fail to find a channel at times so better check again
 			if ($AGILOG) {$agi_string = "CHANNEL $channel DOWN $channel_status $DROP_TIME|$drop_timer CHECKING AGAIN";   &agi_output;}
-			### sleep for 99 hundredths of a second
-			usleep(1*990*1000);
+			
+			usleep(1*990*1000); ### sleep for 99 hundredths of a second
 
-			$channel_status_DC = $AGI->channel_status("$channel");
-
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+			$channel_status_DC = $AGI->channel_status();
+			if (!defined($channel_status_DC) ) { $channel_status_DC =  -1000; }
+			if ($AGILOG) {$agi_string = "CHANNEL $channel DOWN $channel_status_DC"; &agi_output;}
 			if ($channel_status_DC < 1)
 				{
-				if ($AGILOG) {$agi_string = "CHANNEL $channel DOWN $channel_status   $DROP_TIME|$drop_timer";   &agi_output;}
-				if ($drop_timer < 720) {$drop_seconds = $drop_timer;}
-				$drop_timer = ($drop_timer + 720);
+				# Channel is definitely hungup
+				if ($AGILOG) {$agi_string = "CHANNEL $channel DOWN $channel_status_DC $DROP_TIME|$drop_timer Channel Hungup";   &agi_output;}
+
+				# old code
+				#if ($drop_timer < 720) {$drop_seconds = $drop_timer;}
+				#$drop_timer = ($drop_timer + 720);
+
+				# TODO add any cleanup needed by Vicidial
+
+				cleanup_db();
+
+				# exit and let Asterisk handle the rest
+				return;
+
 				}
 			}
 
@@ -3558,7 +3626,9 @@ sub run {
 								$sthA->finish();
 
 								### start the parallel recording
+								$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 								$retval_stop = $AGI->exec("StopMixMonitor","");
+								$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 								$retval = $AGI->exec("MixMonitor",",r($PATHmonitorT/PL$stereo_rec_filename-out.wav)t($PATHmonitorT/PL$stereo_rec_filename-in.wav)"); 
 
 								if ($AGILOG) {$agi_string = "--    PARALLEL STEREO STARTED: |$retval|$retval_stop|$SRaffected_rows|$parallel_recording_id|$stmtA|";   &agi_output;}
@@ -3817,7 +3887,9 @@ sub run {
 											$dbhP=$dbhA;   $mysql_count='02302';   $MEL_aff_rows=$affected_rows;   &mysql_error_logging;
 										}
 
+									$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 									$retval_stop = $AGI->exec("StopMixMonitor","");
+									$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 									$retval = $AGI->exec("MixMonitor",",r($PATHmonitorT/$stereo_rec_filename-out.wav)t($PATHmonitorT/$stereo_rec_filename-in.wav)"); 
 
 									### insert record into recording_log_stereo table ###
@@ -4172,7 +4244,7 @@ sub run {
 						$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 						 or die "Couldn't connect to database: " . DBI->errstr;
 
-						if ($DBX) {print "CONNECTED TO DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+						if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 						$now_date_epoch = time();
 
 						$dataSQL='';
@@ -4260,8 +4332,6 @@ sub run {
 								$queuemetrics_socket_url =~ s/--A--middle_initial--B--/$middle_initial/gi;
 								$queuemetrics_socket_url =~ s/--A--last_name--B--/$last_name/gi;
 								$queuemetrics_socket_url =~ s/--A--postal_code--B--/$postal_code/gi;
-								$queuemetrics_socket_url =~ s/ /+/gi;
-								$queuemetrics_socket_url =~ s/&/\\&/gi;
 								}
 							$socket_send_data_begin='?';
 							$socket_send_data = "time_id=$now_date_epoch&call_id=$YqueryCID&queue=$channel_group&agent=Agent/$VDADuser&verb=CONNECT&data1=$drop_timer&data2=&data3=&data4=$dataSS";
@@ -4269,8 +4339,14 @@ sub run {
 								{$socket_send_data_begin='&';}
 							### send queue_log data to the queuemetrics_socket_url ###
 							$compat_url = "$queuemetrics_socket_url$socket_send_data_begin$socket_send_data";
+							$compat_url =~ s/"/%22/gi;
+							$compat_url =~ s/`/%60/gi;
+							$compat_url =~ s/\\/%5C/gi;
+							$compat_url =~ s/\|/%7C/gi;
+							$compat_url =~ s/\+/%2B/gi;
 							$compat_url =~ s/ /+/gi;
-							$compat_url =~ s/&/\\&/gi;
+							$compat_url =~ s/[^A-Za-z0-9\-._~:\/?#&\[\]\@!\$()*+,;=%]//g;
+							$compat_url =~ s/([<>|&;()#])/\\$1/g;
 
 							$launch = $PATHhome . "/AST_send_URL.pl";
 							$launch .= " --SYSLOG" if ($SYSLOG);
@@ -4571,7 +4647,9 @@ sub run {
 
 					if ($no_delay_call_route =~ /N/)
 						{
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence'); # stop music-on-hold process
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence');
 						}
 
@@ -4903,10 +4981,9 @@ sub run {
 						### set the callerid to the ACQS value(calleridname)
 						## use these two lines for Asterisk 1.2 tree
 						$newcallerid = "\"$callerid <$phone_number>\"";
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->set_callerid($newcallerid);
-						## use these two lines for Asterisk 1.0 tree
-					#	print "SET CALLERID \"$calleridname\" <0000000000>\n";
-					#	print "SET CALLERIDNAME \"$calleridname\"\n";
+						print STDERR "Setting CID \"$newcallerid\"\n";
 						### custom change to allow exten to be sent as phone*vendor_id
 						if ($VDADremDIALstr =~ /888888888888/)
 							{
@@ -4998,8 +5075,6 @@ sub run {
 									}
 								}
 							}
-						print STDERR "Setting CID \"$newcallerid\"\n";
-						checkresult($result);
 
 						$VDADremDIALstr = "$RAredDIALstr$VDADconf_exten";
 
@@ -5090,6 +5165,7 @@ sub run {
 								%ast_ver_str = parse_asterisk_version($asterisk_version);
 								if (( $ast_ver_str{major} = 1 ) && ($ast_ver_str{minor} < 6))
 									{
+									$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 									$retval = $AGI->exec("Monitor wav|$PATHmonitor/MIX/$campaign_rec_filename");
 									}
 								else
@@ -5097,10 +5173,12 @@ sub run {
 									if ( ($ast_ver_str{major} > 20) || ($SSrecording_dtmf_muting > 0) )
 										{
 										# Deprecation of "Monitor" application after Asterisk 20
+										$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 										$retval = $AGI->exec("MixMonitor",",r($PATHmonitor/MIX/$campaign_rec_filename-in.wav)t($PATHmonitor/MIX/$campaign_rec_filename-out.wav)");
 										}
 									else
 										{
+										$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 										$retval = $AGI->exec("Monitor","wav,$PATHmonitor/MIX/$campaign_rec_filename");
 										}
 									}
@@ -5177,7 +5255,9 @@ sub run {
 								$sthA->finish();
 
 								### start the parallel recording
+								$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 								$retval_stop = $AGI->exec("StopMixMonitor","");
+								$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 								$retval = $AGI->exec("MixMonitor",",r($PATHmonitorT/PL$stereo_rec_filename-out.wav)t($PATHmonitorT/PL$stereo_rec_filename-in.wav)"); 
 
 								if ($AGILOG) {$agi_string = "--   REMOTE PARALLEL STEREO STARTED: |$retval|$retval_stop|$SRaffected_rows|$parallel_recording_id|$stmtA|";   &agi_output;}
@@ -5432,7 +5512,9 @@ sub run {
 											$dbhP=$dbhA;   $mysql_count='02337';   $MEL_aff_rows=$affected_rows;   &mysql_error_logging;
 										}
 
+									$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 									$retval_stop = $AGI->exec("StopMixMonitor","");
+									$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 									$retval = $AGI->exec("MixMonitor",",r($PATHmonitorT/$stereo_rec_filename-out.wav)t($PATHmonitorT/$stereo_rec_filename-in.wav)"); 
 
 									### insert record into recording_log_stereo table ###
@@ -5497,7 +5579,9 @@ sub run {
 							$sthA->finish();
 							
 							$newcallerid = "\"$callerid $eac_extension <$phone_number>\"";
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->set_callerid($newcallerid);
+							print STDERR "Setting CID \"$newcallerid\"\n";
 							}
 						}
 
@@ -5509,6 +5593,7 @@ sub run {
 					# If answer signal config is enabled and the in-group is set to send one at ROUTE, send an Answer signal
 					if ( ($inbound_answer_config > 0) and ($answer_signal =~ /ROUTE/i) ) 
 						{
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->answer();
 						if ($AGILOG) {$agi_string = "   Answering call: - $channel|$answer_signal";   &agi_output;}
 						}
@@ -5519,29 +5604,27 @@ sub run {
 						}
 					else
 						{
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence');
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence');
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence');
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence');
 						}
 
-					print "SET CONTEXT $ext_context\n";
-						$result = <STDIN>;
-						checkresult($result);
-					print "SET EXTENSION $VDADremDIALstr\n";
-						$result = <STDIN>;
-						checkresult($result);
-					print "SET PRIORITY 1\n";
-						$result = <STDIN>;
-						checkresult($result);
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+					$AGI->exec('Goto', "$ext_context,$VDADremDIALstr,1");
 
-					$dbhA->disconnect();
-
-						$now_date_epoch = time();
-						$now_date = "$year-$mon-$mday $hour:$min:$sec";
+					$now_date_epoch = time();
+					$now_date = "$year-$mon-$mday $hour:$min:$sec";
+					
 					if ($AGILOG) {$agi_string = "XXXXX VDAD transferred: start|stop  $start_time|$now_date|$VDADremDIALstr";   &agi_output;}
 
-					exit;
+					cleanup_db();
+
+					return;
 					}
 				else
 					{
@@ -5612,7 +5695,9 @@ sub run {
 
 				if ($no_delay_call_route =~ /N/)
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence'); # stop music-on-hold process
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
 					### sleep for 99 hundredths of a second
 					usleep(1*990*1000);
@@ -5658,7 +5743,7 @@ sub run {
 					$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 					 or die "Couldn't connect to database: " . DBI->errstr;
 
-					if ($DBX) {print "CONNECTED TO DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+					if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 
 					$place=0;
 					if ($rec_countWAIT > 0) {$place = $rec_countWAIT;}
@@ -5679,6 +5764,7 @@ sub run {
 				# If answer signal config is enabled and the in-group is set to send one at ROUTE, send an Answer signal
 				if ( ($inbound_answer_config > 0) and ($answer_signal =~ /ROUTE/i) ) 
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->answer();
 					if ($AGILOG) {$agi_string = "   Answering call: - $channel|$answer_signal";   &agi_output;}
 					}
@@ -5689,26 +5775,23 @@ sub run {
 					}
 				else
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
 					}
 
 				if ($AGILOG) {$agi_string = "exiting the VDAD app, transferring call to $DROPexten";   &agi_output;}
-				print "SET CONTEXT $ext_context\n";
-					$result = <STDIN>;
-					checkresult($result);
-				print "SET EXTENSION $DROPexten\n";
-					$result = <STDIN>;
-					checkresult($result);
-				print "SET PRIORITY 1\n";
-					$result = <STDIN>;
-					checkresult($result);
-					
-				$dbhA->disconnect();
 
-				exit;
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+				$AGI->exec('Goto', "$ext_context,$DROPexten,1");
+
+				cleanup_db();
+				return;
 				}
 			}
 
@@ -5733,7 +5816,9 @@ sub run {
 				$dbhP=$dbhA;   $mysql_count='02080';   $MEL_aff_rows=$affected_rows;   &mysql_error_logging;
 			if ($AGILOG) {$agi_string = "--    VDAC posttime record: |$affected_rows|$FDtsSQLdate|$callerid|";   &agi_output;}
 
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence'); # stop music-on-hold process
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence'); # stop music-on-hold process
 			if ($welcome_message_filename =~ /\|/)
 				{
@@ -5743,13 +5828,17 @@ sub run {
 					{
 					if (length($welcome_message_filename_array[$w])>0)
 						{
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file("$welcome_message_filename_array[$w]");
 						}
 					$w++;
 					}
 				}
 			else
-				{$AGI->stream_file("$welcome_message_filename");}
+				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+				$AGI->stream_file("$welcome_message_filename");
+				}
 			}
 
 
@@ -5794,8 +5883,11 @@ sub run {
 
 			if ( (length($onhold_prompt_filename) > 0) && ($onhold_prompt_filename !~ /---NONE---/) )
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
 				if ($onhold_prompt_filename =~ /\|/)
 					{
@@ -5805,13 +5897,17 @@ sub run {
 						{
 						if (length($onhold_prompt_filename_array[$w])>0)
 							{
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file("$onhold_prompt_filename_array[$w]");
 							}
 						$w++;
 						}
 					}
 				else
-					{$AGI->stream_file("$onhold_prompt_filename");} # this prompt must be less than 10 seconds long
+					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+					$AGI->stream_file("$onhold_prompt_filename"); # this prompt must be less than 10 seconds long
+					}
 				}
 
 			### if No-Block is enabled, then set the call time back to original call time
@@ -5868,16 +5964,21 @@ sub run {
 			$place++;
 			if ($AGILOG) {$agi_string = "--    PLACE IN LINE: |$channel_group|$place|$place_in_line_caller_number_filename|$place_in_line_you_next_filename|";   &agi_output;}
 
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence'); # stop music-on-hold process
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence'); # stop music-on-hold process
 			if ($place > 1)
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file("$place_in_line_caller_number_filename"); # you are currently caller number, -queue-thereare-
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->say_number("$place");
 				if ($drop_timer >= 2) {$drop_timer = ($drop_timer + 2);} # add prompt play time to total queue time
 				}
 			else
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file("$place_in_line_you_next_filename"); # your call is now first in line, -queue-youarenext-
 				if ($drop_timer >= 2) {$drop_timer = ($drop_timer + 5);} # add prompt play time to total queue time
 				}
@@ -5963,12 +6064,16 @@ sub run {
 		##### play the hold time estimate to the caller if option is set
 			if ($play_estimate_hold_time =~ /Y/i) 
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
 
 				if ($pretend_every_call_is_next > 0) 
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file("$place_in_line_you_next_filename"); #  you are next in line, -queue-youarenext-
 					}
 				else 
@@ -6014,8 +6119,11 @@ sub run {
 
 						if ( (length($eht_minimum_prompt_filename) > 0) && ($eht_minimum_prompt_filename !~ /---NONE---/) )
 							{
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence'); # stop music-on-hold process
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence'); # stop music-on-hold process
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence'); # stop music-on-hold process
 							if ($eht_minimum_prompt_filename =~ /\|/)
 								{
@@ -6025,13 +6133,17 @@ sub run {
 									{
 									if (length($eht_minimum_prompt_filename_array[$w])>0)
 										{
+										$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 										$AGI->stream_file("$eht_minimum_prompt_filename_array[$w]");
 										}
 									$w++;
 									}
 								}
 							else
-								{$AGI->stream_file("$eht_minimum_prompt_filename");}
+								{
+								$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+								$AGI->stream_file("$eht_minimum_prompt_filename");
+								}
 							}
 
 						### if No-Block is enabled, then set the call time back to original call time
@@ -6045,10 +6157,13 @@ sub run {
 						}
 					else
 						{
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('queue-holdtime'); # the estimated hold time is currently
 						if ($holdtime_estimate > 0)
 							{
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->say_number("$holdtime_estimate");
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('queue-minutes'); # minutes
 							}
 						if ($holdtime_estimate < 2) 
@@ -6056,7 +6171,9 @@ sub run {
 							$roundto = 5; # sensible values 5, 10, 15, ( 20, 30) 
 							$rounded_time = $holdtime_estimate_sec_diff - ( $holdtime_estimate_sec_diff % $roundto ) + $roundto;
 							$rounded_time = ($rounded_time - ($holdtime_estimate * 60) );
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->say_number("$rounded_time");
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('queue-seconds'); # seconds
 							}
 						}
@@ -6191,17 +6308,17 @@ sub run {
 							}
 
 						$newcallerid = "\"$callerid <$transfer_cid>\"";
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->set_callerid($newcallerid);
 						print STDERR "Setting CID \"$newcallerid\"\n";
-						checkresult($result);
 						if ($AGILOG) {$agi_string = "callerID changed: \"$callerid\" \<$transfer_cid\> from $CIDcampaign_id";   &agi_output;}
 						}
 					if ($areacode_filter_action =~ /DID/)
 						{
 						$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->set_callerid($newcallerid);
 						print STDERR "Setting CID \"$newcallerid\"\n";
-						checkresult($result);
 						if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 						if (length($areacode_filter_action_value) < 1)
 							{$areacode_filter_action_value = '6666';}
@@ -6212,10 +6329,10 @@ sub run {
 						{
 						$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
 						if ($action_xfer_cid =~ /CLOSER/)
-								{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+							{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->set_callerid($newcallerid);
 						print STDERR "Setting CID \"$newcallerid\"\n";
-						checkresult($result);
 						if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 						$DROPexten =	's';
 						$ext_context =	$areacode_filter_action_value;
@@ -6225,7 +6342,7 @@ sub run {
 							$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 							 or die "Couldn't connect to database: " . DBI->errstr;
 
-							if ($DBX) {print "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+							if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 
 							$stmtB = "INSERT INTO queue_log SET `partition`='P01',time_id='$now_date_epoch',call_id='$uniqueid',queue='NONE',agent='NONE',verb='INFO',data1='IVRSTART',data2='$phone_number',data3='$channel_group',serverid='$queuemetrics_log_id';";
 							$Baffected_rows = $dbhB->do($stmtB);
@@ -6250,9 +6367,9 @@ sub run {
 							$sthA->finish();
 							}
 						$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->set_callerid($newcallerid);
 						print STDERR "Setting CID \"$newcallerid\"\n";
-						checkresult($result);
 						if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 						if ($areacode_filter_action =~ /VMAIL_NO_INST/) 
 							{$voicemail_dump_exten = $voicemail_dump_exten_no_inst;}
@@ -6281,13 +6398,16 @@ sub run {
 						# If answer signal config is enabled and the in-group is set to send one at ROUTE, send an Answer signal
 						if ( ($inbound_answer_config > 0) and ($answer_signal =~ /ROUTE/i) ) 
 							{
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->answer();
 							if ($AGILOG) {$agi_string = "   Answering call: - $channel|$answer_signal";   &agi_output;}
 							}
 
 						if ($no_delay_call_route =~ /N/)
 							{
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence'); # stop music-on-hold process
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence');
 							### sleep for 99 hundredths of a second
 							usleep(1*990*1000);
@@ -6299,22 +6419,25 @@ sub run {
 							}
 						else
 							{
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence');
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence');
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence');
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence');
 							}
 
 						if ($AGILOG) {$agi_string = "exiting the VDAD app areacode filter, transferring call to $DROPexten";   &agi_output;}
-						print "SET CONTEXT $ext_context\n";
-							$result = <STDIN>;
-							checkresult($result);
-						print "SET EXTENSION $DROPexten\n";
-							$result = <STDIN>;
-							checkresult($result);
-						print "SET PRIORITY 1\n";
-							$result = <STDIN>;
-							checkresult($result);
+
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+						$AGI->exec('Goto', "$ext_context,$DROPexten,1");
+
+						cleanup_db();
+
+						return;
+
 						}
 					}
 
@@ -6322,7 +6445,9 @@ sub run {
 					{
 					if (length($areacode_filter_action_value) > 0)
 						{
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence');
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence');
 						if ($areacode_filter_action_value =~ /\|/)
 							{
@@ -6332,13 +6457,17 @@ sub run {
 								{
 								if (length($areacode_filter_action_value_array[$w])>0)
 									{
+									$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 									$AGI->stream_file("$areacode_filter_action_value_array[$w]");
 									}
 								$w++;
 								}
 							}
 						else
-							{$AGI->stream_file("$areacode_filter_action_value");}
+							{
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+							$AGI->stream_file("$areacode_filter_action_value");
+							}
 						}
 					### sleep for 99 hundredths of a second
 					usleep(1*990*1000);
@@ -6350,9 +6479,8 @@ sub run {
 					if ($AGILOG) {$agi_string = "--  ACF VDCL call_hungup areacode filter: |$VHqueryCID|$VDADconf_exten|$channel|insert to vicidial_manager";   &agi_output;}
 					}
 
-				$dbhA->disconnect();
-
-				exit;
+				cleanup_db();
+				return;
 				}
 			}
 		### END areacode filter feature ###
@@ -6421,8 +6549,11 @@ sub run {
 
 				if ($drop_timer >= 2) {$drop_timer = ($drop_timer + 10);} # add prompt play time to total queue time
 
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
 
 				$HTO_digits="1";
@@ -6542,9 +6673,9 @@ sub run {
 						}
 
 					$newcallerid = "\"$callerid <$transfer_cid>\"";
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->set_callerid($newcallerid);
 					print STDERR "Setting CID \"$newcallerid\"\n";
-					checkresult($result);
 					if ($AGILOG) {$agi_string = "callerID changed: \"$callerid\" \<$transfer_cid\>";   &agi_output;}
 					}
 				}
@@ -6567,9 +6698,9 @@ sub run {
 					$sthA->finish();
 					}
 				$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->set_callerid($newcallerid);
 				print STDERR "Setting CID \"$newcallerid\"\n";
-				checkresult($result);
 				if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 				if ($wait_time_option =~ /VMAIL_NO_INST/) 
 					{$voicemail_dump_exten = $voicemail_dump_exten_no_inst;}
@@ -6580,10 +6711,10 @@ sub run {
 				{
 				$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
 				if ($action_xfer_cid =~ /CLOSER/)
-						{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+					{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->set_callerid($newcallerid);
 				print STDERR "Setting CID \"$newcallerid\"\n";
-				checkresult($result);
 				if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 				if ( (length($wait_time_option_callmenu)>0) && ($wait_time_option_callmenu !~ /---NONE---/) )
 					{
@@ -6595,7 +6726,7 @@ sub run {
 						$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 						 or die "Couldn't connect to database: " . DBI->errstr;
 
-						if ($DBX) {print "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+						if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 
 						$stmtB = "INSERT INTO queue_log SET `partition`='P01',time_id='$now_date_epoch',call_id='$YqueryCID',queue='NONE',agent='NONE',verb='INFO',data1='IVRSTART',data2='$phone_number',data3='$channel_group',serverid='$queuemetrics_log_id';";
 						$Baffected_rows = $dbhB->do($stmtB);
@@ -6768,7 +6899,9 @@ sub run {
 
 					if ($no_delay_call_route =~ /N/)
 						{
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence'); # stop music-on-hold process
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence');
 						### sleep for 99 hundredths of a second
 						usleep(1*990*1000);
@@ -6821,7 +6954,7 @@ sub run {
 						$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 						 or die "Couldn't connect to database: " . DBI->errstr;
 
-						if ($DBX) {print "CONNECTED TO DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+						if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 
 						$place=0;
 						if ($rec_countWAIT > 0) {$place = $rec_countWAIT;}
@@ -6839,12 +6972,16 @@ sub run {
 						$dbhB->disconnect();
 						}
 
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
 
 					if ( (length($wait_time_option_callback_filename) > 0) && ($play_post_press_audio > 0) )
 						{
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence'); # stop music-on-hold process
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence'); # stop music-on-hold process
 						if ($wait_time_option_callback_filename =~ /\|/)
 							{
@@ -6854,6 +6991,7 @@ sub run {
 								{
 								if (length($wait_time_option_callback_filename_array[$w])>0)
 									{
+									$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 									$AGI->stream_file("$wait_time_option_callback_filename_array[$w]");
 									}
 								$w++;
@@ -6866,27 +7004,23 @@ sub run {
 					# If answer signal config is enabled and the in-group is set to send one at ROUTE, send an Answer signal
 					if ( ($inbound_answer_config > 0) and ($answer_signal =~ /ROUTE/i) ) 
 						{
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->answer();
 						if ($AGILOG) {$agi_string = "   Answering call: - $channel|$answer_signal";   &agi_output;}
 						}
 
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
 
 					if ($AGILOG) {$agi_string = "exiting the VDAD app, transferring call to $DROPexten";   &agi_output;}
-					print "SET CONTEXT $ext_context\n";
-						$result = <STDIN>;
-						checkresult($result);
-					print "SET EXTENSION $DROPexten\n";
-						$result = <STDIN>;
-						checkresult($result);
-					print "SET PRIORITY 1\n";
-						$result = <STDIN>;
-						checkresult($result);
 
-					$dbhA->disconnect();
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+					$AGI->exec('Goto', "$ext_context,$DROPexten,1");
 
-					exit;
+					cleanup_db();
+					return;
 					}
 				}
 			$start_moh=1;
@@ -6976,8 +7110,11 @@ sub run {
 
 						if ($drop_timer >= 2) {$drop_timer = ($drop_timer + 10);} # add prompt play time to total queue time
 
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence'); # stop music-on-hold process
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence'); # stop music-on-hold process
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file('sip-silence'); # stop music-on-hold process
 
 						$HTO_digits="1";
@@ -7098,9 +7235,9 @@ sub run {
 								}
 
 							$newcallerid = "\"$callerid <$transfer_cid>\"";
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->set_callerid($newcallerid);
 							print STDERR "Setting CID \"$newcallerid\"\n";
-							checkresult($result);
 							if ($AGILOG) {$agi_string = "callerID changed: \"$callerid\" \<$transfer_cid\>";   &agi_output;}
 							}
 						}
@@ -7123,9 +7260,9 @@ sub run {
 							$sthA->finish();
 							}
 						$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->set_callerid($newcallerid);
 						print STDERR "Setting CID \"$newcallerid\"\n";
-						checkresult($result);
 						if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 						if ($hold_time_option =~ /VMAIL_NO_INST/) 
 							{$voicemail_dump_exten = $voicemail_dump_exten_no_inst;}
@@ -7136,10 +7273,10 @@ sub run {
 						{
 						$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
 						if ($action_xfer_cid =~ /CLOSER/)
-								{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+							{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;						
 						$AGI->set_callerid($newcallerid);
 						print STDERR "Setting CID \"$newcallerid\"\n";
-						checkresult($result);
 						if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 						if ( (length($hold_time_option_callmenu)>0) && ($hold_time_option_callmenu !~ /---NONE---/) )
 							{
@@ -7151,7 +7288,7 @@ sub run {
 								$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 								 or die "Couldn't connect to database: " . DBI->errstr;
 
-								if ($DBX) {print "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+								if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 
 								$stmtB = "INSERT INTO queue_log SET `partition`='P01',time_id='$now_date_epoch',call_id='$YqueryCID',queue='NONE',agent='NONE',verb='INFO',data1='IVRSTART',data2='$phone_number',data3='$channel_group',serverid='$queuemetrics_log_id';";
 								$Baffected_rows = $dbhB->do($stmtB);
@@ -7324,7 +7461,9 @@ sub run {
 
 							if ($no_delay_call_route =~ /N/)
 								{
+								$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 								$AGI->stream_file('sip-silence'); # stop music-on-hold process
+								$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 								$AGI->stream_file('sip-silence');
 								### sleep for 99 hundredths of a second
 								usleep(1*990*1000);
@@ -7377,7 +7516,7 @@ sub run {
 								$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 								 or die "Couldn't connect to database: " . DBI->errstr;
 
-								if ($DBX) {print "CONNECTED TO DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+								if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 
 								$place=0;
 								if ($rec_countWAIT > 0) {$place = $rec_countWAIT;}
@@ -7395,12 +7534,16 @@ sub run {
 								$dbhB->disconnect();
 								}
 
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence');
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence');
 
 							if ( (length($hold_time_option_callback_filename) > 0) && ($play_post_press_audio > 0) )
 								{
+								$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 								$AGI->stream_file('sip-silence'); # stop music-on-hold process
+								$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 								$AGI->stream_file('sip-silence'); # stop music-on-hold process
 								if ($hold_time_option_callback_filename =~ /\|/)
 									{
@@ -7410,39 +7553,39 @@ sub run {
 										{
 										if (length($hold_time_option_callback_filename_array[$w])>0)
 											{
+											$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 											$AGI->stream_file("$hold_time_option_callback_filename_array[$w]");
 											}
 										$w++;
 										}
 									}
 								else
-									{$AGI->stream_file("$hold_time_option_callback_filename");}
+									{
+									$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+									$AGI->stream_file("$hold_time_option_callback_filename");
+									}
 								}
 
 							# If answer signal config is enabled and the in-group is set to send one at ROUTE, send an Answer signal
 							if ( ($inbound_answer_config > 0) and ($answer_signal =~ /ROUTE/i) ) 
 								{
+								$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 								$AGI->answer();
 								if ($AGILOG) {$agi_string = "   Answering call: - $channel|$answer_signal";   &agi_output;}
 								}
 
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence');
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file('sip-silence');
 
 							if ($AGILOG) {$agi_string = "exiting the VDAD app, transferring call to $DROPexten";   &agi_output;}
-							print "SET CONTEXT $ext_context\n";
-								$result = <STDIN>;
-								checkresult($result);
-							print "SET EXTENSION $DROPexten\n";
-								$result = <STDIN>;
-								checkresult($result);
-							print "SET PRIORITY 1\n";
-								$result = <STDIN>;
-								checkresult($result);
 
-							$dbhA->disconnect();
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+							$AGI->exec('Goto', "$ext_context,$DROPexten,1");
 
-							exit;
+							cleanup_db();
+							return;
 							}
 						}
 					$start_moh=1;
@@ -7487,9 +7630,8 @@ sub run {
 				if ( ($start_moh > 0) && ($moh_delay < 1) )
 					{
 					$start_moh=0;
-					print "SET MUSIC ON $moh_context\n";
-						$result = <STDIN>;
-						checkresult($result);
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+					$AGI->set_music( 'on', $moh_context );
 					}
 				if ($moh_delay > 0)
 					{$moh_delay = ($moh_delay - 1);}
@@ -7609,8 +7751,11 @@ sub run {
 				$dbhP=$dbhA;   $mysql_count='02232';   $MEL_aff_rows=$affected_rows;   &mysql_error_logging;
 			if ($AGILOG) {$agi_string = "--    VDAC posttime record for Closing-Time: |$affected_rows|$FDtsSQLdate|$callerid|$HTO_no_block_SQL|";   &agi_output;}
 
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence'); # stop music-on-hold process
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence'); # stop music-on-hold process
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence'); # stop music-on-hold process
 
 			$HTO_digits="1";
@@ -7690,9 +7835,9 @@ sub run {
 					}
 
 				$newcallerid = "\"$callerid <$transfer_cid>\"";
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->set_callerid($newcallerid);
 				print STDERR "Setting CID \"$newcallerid\"\n";
-				checkresult($result);
 				if ($AGILOG) {$agi_string = "callerID changed: \"$callerid\" \<$transfer_cid\>";   &agi_output;}
 				}
 			}
@@ -7715,9 +7860,9 @@ sub run {
 				$sthA->finish();
 				}
 			$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->set_callerid($newcallerid);
 			print STDERR "Setting CID \"$newcallerid\"\n";
-			checkresult($result);
 			if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 			if ($closing_time_action =~ /VMAIL_NO_INST/) 
 				{$voicemail_dump_exten = $voicemail_dump_exten_no_inst;}
@@ -7728,10 +7873,10 @@ sub run {
 			{
 			$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
 			if ($action_xfer_cid =~ /CLOSER/)
-					{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+				{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->set_callerid($newcallerid);
 			print STDERR "Setting CID \"$newcallerid\"\n";
-			checkresult($result);
 			if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 			if ( (length($closing_time_option_callmenu)>0) && ($closing_time_option_callmenu !~ /---NONE---/) )
 				{
@@ -7743,7 +7888,7 @@ sub run {
 					$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 					 or die "Couldn't connect to database: " . DBI->errstr;
 
-					if ($DBX) {print "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+					if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 
 					$stmtB = "INSERT INTO queue_log SET `partition`='P01',time_id='$now_date_epoch',call_id='$YqueryCID',queue='NONE',agent='NONE',verb='INFO',data1='IVRSTART',data2='$phone_number',data3='$channel_group',serverid='$queuemetrics_log_id';";
 					$Baffected_rows = $dbhB->do($stmtB);
@@ -7894,7 +8039,9 @@ sub run {
 
 			if ($no_delay_call_route =~ /N/)
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence');
 				### sleep for 99 hundredths of a second
 				usleep(1*990*1000);
@@ -7947,7 +8094,7 @@ sub run {
 				$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 				 or die "Couldn't connect to database: " . DBI->errstr;
 
-				if ($DBX) {print "CONNECTED TO DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+				if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 
 				$place=0;
 				if ($rec_countWAIT > 0) {$place = $rec_countWAIT;}
@@ -7964,13 +8111,16 @@ sub run {
 
 				$dbhB->disconnect();
 				}
-
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence');
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence');
 
 			if ( (length($closing_time_end_filename) > 0) && ($play_post_press_audio > 0) )
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
 				if ($closing_time_end_filename =~ /\|/)
 					{
@@ -7980,39 +8130,39 @@ sub run {
 						{
 						if (length($closing_time_end_filename_array[$w])>0)
 							{
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file("$closing_time_end_filename_array[$w]");
 							}
 						$w++;
 						}
 					}
 				else
-					{$AGI->stream_file("$closing_time_end_filename");}
+					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+					$AGI->stream_file("$closing_time_end_filename");
+					}
 				}
 
 			# If answer signal config is enabled and the in-group is set to send one at ROUTE, send an Answer signal
 			if ( ($inbound_answer_config > 0) and ($answer_signal =~ /ROUTE/i) ) 
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->answer();
 				if ($AGILOG) {$agi_string = "   Answering call: - $channel|$answer_signal";   &agi_output;}
 				}
 
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence');
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence');
 
 			if ($AGILOG) {$agi_string = "exiting the VDAD app at Closing-Time, transferring call to $DROPexten";   &agi_output;}
-			print "SET CONTEXT $ext_context\n";
-				$result = <STDIN>;
-				checkresult($result);
-			print "SET EXTENSION $DROPexten\n";
-				$result = <STDIN>;
-				checkresult($result);
-			print "SET PRIORITY 1\n";
-				$result = <STDIN>;
-				checkresult($result);
 
-			$dbhA->disconnect();
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+			$AGI->exec('Goto', "$ext_context,$DROPexten,1");
 
-			exit;
+			cleanup_db();
+			return;
 			}
 		}
 	###################################################
@@ -8056,7 +8206,7 @@ sub run {
 			$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 			 or die "Couldn't connect to database: " . DBI->errstr;
 
-			if ($DBX) {print "CONNECTED TO DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+			if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 
 			$place=0;
 			if ($rec_countWAIT > 0) {$place = $rec_countWAIT;}
@@ -8159,9 +8309,9 @@ sub run {
 			else
 				{
 				$newcallerid = "\"$callerid <$transfer_cid>\"";
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->set_callerid($newcallerid);
 				print STDERR "Setting CID \"$newcallerid\"\n";
-				checkresult($result);
 				if ($AGILOG) {$agi_string = "callerID changed: \"$callerid\" \<$transfer_cid\>";   &agi_output;}
 				}
 			if (length($drop_exten)>0)
@@ -8170,9 +8320,9 @@ sub run {
 		if ($drop_action =~ /VOICEMAIL|VMAIL_NO_INST/)
 			{
 			$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->set_callerid($newcallerid);
 			print STDERR "Setting CID \"$newcallerid\"\n";
-			checkresult($result);
 			if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 			if ($drop_action =~ /VMAIL_NO_INST/) 
 				{$voicemail_dump_exten = $voicemail_dump_exten_no_inst;}
@@ -8184,9 +8334,9 @@ sub run {
 			$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
 			if ($action_xfer_cid =~ /CLOSER/)
 					{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->set_callerid($newcallerid);
 			print STDERR "Setting CID \"$newcallerid\"\n";
-			checkresult($result);
 			if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 			$DROPexten =	's';
 			$ext_context =	$drop_callmenu;
@@ -8196,7 +8346,7 @@ sub run {
 				$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 				 or die "Couldn't connect to database: " . DBI->errstr;
 
-				if ($DBX) {print "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+				if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 
 				$stmtB = "INSERT INTO queue_log SET `partition`='P01',time_id='$now_date_epoch',call_id='$YqueryCID',queue='NONE',agent='NONE',verb='INFO',data1='IVRSTART',data2='$phone_number',data3='$channel_group',serverid='$queuemetrics_log_id';";
 				$Baffected_rows = $dbhB->do($stmtB);
@@ -8213,9 +8363,9 @@ sub run {
 		if ($drop_action =~ /PHONE/)
 			{
 			$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->set_callerid($newcallerid);
 			print STDERR "Setting CID \"$newcallerid\"\n";
-			checkresult($result);
 			if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 			### Grab phone dialplan number value from the database
 			$stmtA = "SELECT dialplan_number FROM phones where server_ip='$did_phone_server_ip' and extension='$did_phone';";
@@ -8290,13 +8440,16 @@ sub run {
 			# If answer signal config is enabled and the in-group is set to send one at ROUTE, send an Answer signal
 			if ( ($inbound_answer_config > 0) and ($answer_signal =~ /ROUTE/i) ) 
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->answer();
 				if ($AGILOG) {$agi_string = "   Answering call: - $channel|$answer_signal";   &agi_output;}
 				}
 
 			if ($no_delay_call_route =~ /N/)
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence'); # stop music-on-hold process
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence');
 				### sleep for 99 hundredths of a second
 				usleep(1*990*1000);
@@ -8308,22 +8461,23 @@ sub run {
 				}
 			else
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence');
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence');
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence');
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence');
 				}
 
 			if ($AGILOG) {$agi_string = "exiting the VDAD app, transferring call to $DROPexten";   &agi_output;}
-			print "SET CONTEXT $ext_context\n";
-				$result = <STDIN>;
-				checkresult($result);
-			print "SET EXTENSION $DROPexten\n";
-				$result = <STDIN>;
-				checkresult($result);
-			print "SET PRIORITY 1\n";
-				$result = <STDIN>;
-				checkresult($result);
+
+			$AGI->exec('Goto', "$ext_context,$DROPexten,1");
+
+			cleanup_db();
+			return;
+
 			}
 		else
 			{
@@ -8335,9 +8489,8 @@ sub run {
 			}
 		}
 
-	$dbhA->disconnect();
-
-	exit;
+	cleanup_db();
+	return;
 }
 
 
@@ -8346,6 +8499,7 @@ sub run {
 
 sub enter_pin_number
 	{
+	my ($self) = @_;
 	$digits_to_collect =~ s/DIGITID//gi;
 
 	# please enter the pin number followed by the pound key
@@ -8356,6 +8510,7 @@ sub enter_pin_number
 	$interrupt_digit='';
 	undef $interrupt_digit;
 
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$interrupt_digit = $AGI->stream_file('four_digit_id','123456789');   
 
 		if ($AGILOG) {$agi_string = "interrupt_digit |$interrupt_digit|";   &agi_output;}
@@ -8382,11 +8537,13 @@ sub enter_pin_number
 
 	while ( ($digit_loop_counter < $digits_to_collect) )
 		{
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$digit = chr($AGI->wait_for_digit('10000'));  # wait 10 seconds for input or until the pound key is pressed
 		if ($digit =~ /\d/)
 			{
 			$totalDTMF = "$totalDTMF$digit";
 			if ($AGILOG) {$agi_string = "digit |$digit|     TotalDTMF |$totalDTMF|";   &agi_output;}
+	#		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	#		$AGI->say_digits("$digit");
 			undef $digit;
 			}
@@ -8407,6 +8564,8 @@ sub enter_pin_number
 ### BEGIN VIDPROMPT gather of ID section ###
 sub enter_id_number
 	{
+	my ($self) = @_;
+
 	# DEFAULT PROMPTS USED:
 	# please_enter_id_number - "Please enter your ID Number followed by the # key
 	# id_number - "Your ID number is"
@@ -8437,6 +8596,7 @@ sub enter_id_number
 			$digits_being_entered=1;
 			$id_number='';
 			$interrupt_digit='';
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$interrupt_digit = $AGI->stream_file("$vid_enter_filename",'0123456789');   
 
 			if ($AGILOG) {$agi_string = "interrupt_digit |$interrupt_digit|";   &agi_output;}
@@ -8461,6 +8621,7 @@ sub enter_id_number
 			$digit_loop_counter=0;
 			while ($digits_being_entered > 0)
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$digit = chr($AGI->wait_for_digit('5000'));  # wait 5 seconds for input or until the pound key is pressed
 				if ($digit =~ /\d/)
 					{
@@ -8486,12 +8647,15 @@ sub enter_id_number
 			$Lvendor_id = length($vendor_id);
 			}
 
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$AGI->stream_file("$vid_id_number_filename");
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$AGI->say_digits("$vendor_id");
 
 		### if vendor_id has been set, ask to confirm it
 		if (length($vendor_id) > 0)
 			{
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$interrupt_digit = $AGI->stream_file("$vid_confirm_filename",'12');   
 
 			if ($AGILOG) {$agi_string = "interrupt_digit |$interrupt_digit|";   &agi_output;}
@@ -8509,6 +8673,7 @@ sub enter_id_number
 				$digit_loop_counter=0;
 				while ( ($digits_being_entered > 0) && ($digit_loop_counter < 1) )
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$digit = chr($AGI->wait_for_digit('5000'));  # wait 5 seconds for input
 					if ($digit =~ /\d/)
 						{
@@ -8534,6 +8699,7 @@ sub enter_id_number
 			}
 		if ($confirmation < 1) 
 			{
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('buzz');
 			}
 		$confirmation_chances++;
@@ -8545,11 +8711,14 @@ sub enter_id_number
 
 sub press_one_hold_time_option_prompt
 	{
+	my ($self) = @_;
 	$digits_to_collect = 1;
 
 	# To be called back when a representative is available, press 1
 
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$AGI->stream_file('sip-silence');
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$AGI->stream_file('sip-silence');
 
 	$digit='';
@@ -8558,6 +8727,7 @@ sub press_one_hold_time_option_prompt
 	undef $interrupt_digit;
 	$digit_loop_counter=0;
 
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$interrupt_digit = $AGI->stream_file('sip-silence',"$HTO_digits");
 
 	$interrupt_digit='';
@@ -8571,13 +8741,18 @@ sub press_one_hold_time_option_prompt
 			{
 			if ( (length($hold_time_option_press_filename_array[$w])>0) && ($interrupt_digit < 2) )
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$interrupt_digit = $AGI->stream_file("$hold_time_option_press_filename_array[$w]","$HTO_digits");
 				}
 			$w++;
 			}
 		}
 	else
-		{$interrupt_digit = $AGI->stream_file("$HTO_filename","$HTO_digits");} # this prompt should be less than 10 seconds long
+		{
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+		# this prompt should be less than 10 seconds long
+		$interrupt_digit = $AGI->stream_file("$HTO_filename","$HTO_digits");
+		}
 
 	if ($AGILOG) {$agi_string = "interrupt_digit |$interrupt_digit|    |$hold_time_option_press_filename|";   &agi_output;}
 
@@ -8603,6 +8778,7 @@ sub press_one_hold_time_option_prompt
 
 	while ( ($digit_loop_counter < $digits_to_collect) )
 		{
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$digit = chr($AGI->wait_for_digit('4000'));  # wait 4 seconds for input or until the key is pressed
 		if ($digit =~ /\d/)
 			{
@@ -8628,13 +8804,17 @@ sub press_one_hold_time_option_prompt
 
 sub temp_12_choice_entry($)
 	{
+	my ($self) = @_;
+
 	$temp_prompt = $temp_12_choice_prompt;
 
 	$digits_to_collect = 1;
 
 	# press 1 or press 2 ...
 
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$AGI->stream_file('sip-silence');
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$AGI->stream_file('sip-silence');
 
 	$digit='';
@@ -8643,6 +8823,7 @@ sub temp_12_choice_entry($)
 	undef $interrupt_digit;
 	$digit_loop_counter=0;
 
+	$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 	$interrupt_digit = $AGI->stream_file('sip-silence',"12");
 
 	$interrupt_digit='';
@@ -8656,13 +8837,17 @@ sub temp_12_choice_entry($)
 			{
 			if ( (length($temp_prompt_array[$w])>0) && ($interrupt_digit < 2) )
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$interrupt_digit = $AGI->stream_file("$temp_prompt_array[$w]","12");
 				}
 			$w++;
 			}
 		}
 	else
-		{$interrupt_digit = $AGI->stream_file("$temp_prompt","12");} # this prompt should be less than 10 seconds long
+		{
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+		$interrupt_digit = $AGI->stream_file("$temp_prompt","12"); # this prompt should be less than 10 seconds long
+		}
 
 	if ($AGILOG) {$agi_string = "interrupt_digit |$interrupt_digit|    |$temp_prompt|";   &agi_output;}
 
@@ -8688,6 +8873,7 @@ sub temp_12_choice_entry($)
 
 	while ( ($digit_loop_counter < $digits_to_collect) )
 		{
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$digit = chr($AGI->wait_for_digit('4000'));  # wait 4 seconds for input or until the key is pressed
 		if ($digit =~ /\d/)
 			{
@@ -8714,6 +8900,7 @@ sub temp_12_choice_entry($)
 ### BEGIN Enter CID CB phone number section ###
 sub enter_cid_cb_number
 	{
+	my ($self) = @_;
 	# PROMPTS USED:
 	# cid_cb_enter_filename - "Please enter the phone number you want to be called back on followed by the # key
 	# cid_cb_you_entered_filename - "You have entered"
@@ -8740,6 +8927,7 @@ sub enter_cid_cb_number
 			$digits_being_entered=1;
 			$id_number='';
 			$interrupt_digit='';
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$interrupt_digit = $AGI->stream_file("$cid_cb_enter_filename",'0123456789');   
 
 			if ($AGILOG) {$agi_string = "interrupt_digit |$interrupt_digit|";   &agi_output;}
@@ -8764,6 +8952,7 @@ sub enter_cid_cb_number
 			$digit_loop_counter=0;
 			while ($digits_being_entered > 0)
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$digit = chr($AGI->wait_for_digit('5000'));  # wait 5 seconds for input or until the pound key is pressed
 				if ($digit =~ /\d/)
 					{
@@ -8788,12 +8977,15 @@ sub enter_cid_cb_number
 			$cid_cb_number = $id_number;
 			}
 
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$AGI->stream_file("$cid_cb_you_entered_filename");
+		$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 		$AGI->say_digits("$cid_cb_number");
 
 		### if CID CB number has been set, ask to confirm it
 		if (length($cid_cb_number) > 0)
 			{
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$interrupt_digit = $AGI->stream_file("$cid_cb_press_to_confirm_filename",'12');   
 
 			if ($AGILOG) {$agi_string = "interrupt_digit |$interrupt_digit|";   &agi_output;}
@@ -8811,6 +9003,7 @@ sub enter_cid_cb_number
 				$digit_loop_counter=0;
 				while ( ($digits_being_entered > 0) && ($digit_loop_counter < 1) )
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$digit = chr($AGI->wait_for_digit('5000'));  # wait 5 seconds for input
 					if ($digit =~ /\d/)
 						{
@@ -8836,6 +9029,7 @@ sub enter_cid_cb_number
 			}
 		if ($confirmation < 1) 
 			{
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('buzz');
 			}
 		else
@@ -8856,11 +9050,18 @@ sub enter_cid_cb_number
 			if ( ($cid_cb_length_is_valid < 1) || ($cid_cb_FPG_phone_found > 0) )
 				{
 				$confirmation=0;
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file("$cid_cb_invalid_filename");
 				if ($confirmation_chances < 2) 
-					{$AGI->stream_file("$cid_cb_reenter_filename");}
+					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+					$AGI->stream_file("$cid_cb_reenter_filename");
+					}
 				else 
-					{$AGI->stream_file("$cid_cb_error_filename");}
+					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+					$AGI->stream_file("$cid_cb_error_filename");
+					}
 				}
 			else
 				{
@@ -8876,6 +9077,7 @@ sub enter_cid_cb_number
 ### BEGIN subroutine for number validation and option of entering new one ###
 sub cid_cb_number_validation
 	{
+	my ($self) = @_;
 	if ($AGILOG) {$agi_string = "CID Callback Number Validation Enabled |$phone_number|$cid_cb_confirm_number|$cid_cb_valid_length|$cid_cb_invalid_filter_phone_group|";   &agi_output;}
 
 	$FDtarget = ($now_date_epoch + 360);
@@ -8915,7 +9117,9 @@ sub cid_cb_number_validation
 			{
 			if ($AGILOG) {$agi_string = "CID Callback Number is valid, continuing... |$cid_cb_number|";   &agi_output;}
 			# number is valid, play valid prompt (press 1 to be called back on this number or press 2 to enter a different number)
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence'); # stop music-on-hold process
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file('sip-silence'); # stop music-on-hold process
 			$temp_12_choice_prompt = $cid_cb_valid_filename;
 			if ($cid_cb_valid_filename =~ /\|/)
@@ -8936,10 +9140,12 @@ sub cid_cb_number_validation
 							{
 							if ($cid_cb_valid_filename_array[$w] =~ /--PHONE--/i) 
 								{
+								$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 								$AGI->say_digits("$cid_cb_number");
 								}
 							else
 								{
+								$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 								$AGI->stream_file("$cid_cb_valid_filename_array[$w]");
 								}
 							}
@@ -8994,10 +9200,12 @@ sub cid_cb_number_validation
 					{
 					if ($cid_cb_confirmed_filename_array[$w] =~ /--PHONE--/i) 
 						{
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->say_digits("$cid_cb_number");
 						}
 					else
 						{
+						$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 						$AGI->stream_file("$cid_cb_confirmed_filename_array[$w]");
 						}
 					}
@@ -9006,6 +9214,7 @@ sub cid_cb_number_validation
 			}
 		else
 			{
+			$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 			$AGI->stream_file("$cid_cb_confirmed_filename");
 			}
 		### END Play the confirmed message ###
@@ -9016,6 +9225,7 @@ sub cid_cb_number_validation
 
 sub populate_lead_province_process
 	{
+	my ($self) = @_;
 	$stmtA = "SELECT did_id FROM vicidial_did_log where uniqueid='$uniqueid' order by call_date desc limit 1;";
 	$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 	$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
@@ -9067,6 +9277,7 @@ sub populate_lead_province_process
 
 sub populate_lead_owner_process
 	{
+	my ($self) = @_;
 	if ($populate_lead_owner =~ /OWNERCUSTOM/)
 		{
 		if ($call_handle_method =~ /OWNERCUSTOM/)
@@ -9130,6 +9341,7 @@ sub populate_lead_owner_process
 
 sub lead_timezone_process
 	{
+	my ($self) = @_;
 	$USarea = substr($phone_number, 0, 3);
 
 	$PC_processed=0;
@@ -9137,7 +9349,7 @@ sub lead_timezone_process
 	if ($phone_code =~ /^1$/)
 		{
 		$stmtA = "SELECT country_code,country,areacode,state,GMT_offset,DST,DST_range,geographic_description from vicidial_phone_codes where country_code='$phone_code' and areacode='$USarea';";
-			if($DBX){print STDERR "\n|$stmtA|\n";}
+		if ($DBX && $AGILOG) {$agi_string = "|$stmtA|"; &agi_output;}
 		$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 		$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
 		$sthArows=$sthA->rows;
@@ -9157,7 +9369,7 @@ sub lead_timezone_process
 	if ($phone_code =~ /^52$/)
 		{
 		$stmtA = "SELECT country_code,country,areacode,state,GMT_offset,DST,DST_range,geographic_description from vicidial_phone_codes where country_code='$phone_code' and areacode='$USarea';";
-			if($DBX){print STDERR "\n|$stmtA|\n";}
+		if ($DBX && $AGILOG) {$agi_string = "|$stmtA|"; &agi_output;}
 		$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 		$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
 		$sthArows=$sthA->rows;
@@ -9177,7 +9389,7 @@ sub lead_timezone_process
 	if ($phone_code =~ /^61$/)
 		{
 		$stmtA = "SELECT country_code,country,areacode,state,GMT_offset,DST,DST_range,geographic_description from vicidial_phone_codes where country_code='$phone_code' and state='$state';";
-			if($DBX){print STDERR "\n|$stmtA|\n";}
+		if ($DBX && $AGILOG) {$agi_string = "|$stmtA|"; &agi_output;}
 		$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 		$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
 		$sthArows=$sthA->rows;
@@ -9197,7 +9409,7 @@ sub lead_timezone_process
 	if (!$PC_processed)
 		{
 		$stmtA = "SELECT country_code,country,areacode,state,GMT_offset,DST,DST_range,geographic_description from vicidial_phone_codes where country_code='$phone_code';";
-			if($DBX){print STDERR "\n|$stmtA|\n";}
+		if ($DBX && $AGILOG) {$agi_string = "|$stmtA|"; &agi_output;}
 		$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 		$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
 		$sthArows=$sthA->rows;
@@ -9232,80 +9444,80 @@ sub lead_timezone_process
 
 	if ( (!$AC_processed) && ($dst_range =~ /SSM-FSN/) )
 		{
-		if ($DBX) {print "     Second Sunday March to First Sunday November\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     Second Sunday March to First Sunday November"; &agi_output;}
 		&USACAN_dstcalc;
-		if ($DBX) {print "     DST: $USACAN_DST\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     DST: $USACAN_DST"; &agi_output;}
 		if ($USACAN_DST) {$gmt_offset++;}
 		$AC_processed++;
 		}
 	if ( (!$AC_processed) && ($dst_range =~ /FSA-LSO/) )
 		{
-		if ($DBX) {print "     First Sunday April to Last Sunday October\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     First Sunday April to Last Sunday October"; &agi_output;}
 		&NA_dstcalc;
-		if ($DBX) {print "     DST: $NA_DST\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     DST: $NA_DST"; &agi_output;}
 		if ($NA_DST) {$gmt_offset++;}
 		$AC_processed++;
 		}
 	if ( (!$AC_processed) && ($dst_range =~ /LSM-LSO/) )
 		{
-		if ($DBX) {print "     Last Sunday March to Last Sunday October\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     Last Sunday March to Last Sunday October"; &agi_output;}
 		&GBR_dstcalc;
-		if ($DBX) {print "     DST: $GBR_DST\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     DST: $GBR_DST"; &agi_output;}
 		if ($GBR_DST) {$gmt_offset++;}
 		$AC_processed++;
 		}
 	if ( (!$AC_processed) && ($dst_range =~ /LSO-LSM/) )
 		{
-		if ($DBX) {print "     Last Sunday October to Last Sunday March\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     Last Sunday October to Last Sunday March"; &agi_output;}
 		&AUS_dstcalc;
-		if ($DBX) {print "     DST: $AUS_DST\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     DST: $AUS_DST"; &agi_output;}
 		if ($AUS_DST) {$gmt_offset++;}
 		$AC_processed++;
 		}
 	if ( (!$AC_processed) && ($dst_range =~ /FSO-LSM/) )
 		{
-		if ($DBX) {print "     First Sunday October to Last Sunday March\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     First Sunday October to Last Sunday March"; &agi_output;}
 		&AUST_dstcalc;
-		if ($DBX) {print "     DST: $AUST_DST\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     DST: $AUST_DST"; &agi_output;}
 		if ($AUST_DST) {$gmt_offset++;}
 		$AC_processed++;
 		}
 	if ( (!$AC_processed) && ($area_GMT_method =~ /FSO-FSA/) )
 		{
-		if ($DBX) {print "     First Sunday October to First Sunday April\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     First Sunday October to First Sunday April"; &agi_output;}
 		&AUSE_dstcalc;
-		if ($DBX) {print "     DST: $AUSE_DST\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     DST: $AUSE_DST"; &agi_output;}
 		if ($AUSE_DST) {$area_GMT++;}
 		$AC_processed++;
 		}
 	if ( (!$AC_processed) && ($dst_range =~ /FSO-TSM/) )
 		{
-		if ($DBX) {print "     First Sunday October to Third Sunday March\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     First Sunday October to Third Sunday March"; &agi_output;}
 		&NZL_dstcalc;
-		if ($DBX) {print "     DST: $NZL_DST\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     DST: $NZL_DST"; &agi_output;}
 		if ($NZL_DST) {$gmt_offset++;}
 		$AC_processed++;
 		}
 	if ( (!$AC_processed) && ($area_GMT_method =~ /LSS-FSA/) )
 		{
-		if ($DBX) {print "     Last Sunday September to First Sunday April\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     Last Sunday September to First Sunday April"; &agi_output;}
 		&NZLN_dstcalc;
-		if ($DBX) {print "     DST: $NZLN_DST\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     DST: $NZLN_DST"; &agi_output;}
 		if ($NZLN_DST) {$area_GMT++;}
 		$AC_processed++;
 		}
 	if ( (!$AC_processed) && ($dst_range =~ /TSO-LSF/) )
 		{
-		if ($DBX) {print "     Third Sunday October to Last Sunday February\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     Third Sunday October to Last Sunday February"; &agi_output;}
 		&BZL_dstcalc;
-		if ($DBX) {print "     DST: $BZL_DST\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     DST: $BZL_DST"; &agi_output;}
 		if ($BZL_DST) {$gmt_offset++;}
 		$AC_processed++;
 		}
 	if (!$AC_processed)
 		{
-		if ($DBX) {print "     No DST Method Found\n";}
-		if ($DBX) {print "     DST: 0\n";}
+		if ($DBX && $AGILOG) {$agi_string = "     No DST Method Found"; &agi_output;}
+		if ($DBX && $AGILOG) {$agi_string = "     DST: 0"; &agi_output;}
 		$AC_processed++;
 		if ($AGILOG) {$agi_string = "Timezone not found, using server timezone: $local_gmt";   &agi_output;}
 		}
@@ -9951,6 +10163,7 @@ sub BZL_dstcalc {
 ### check for valid length and invalid filter phone group entry
 sub cid_cb_length_and_fpg 
 	{
+	my ($self) = @_;
 	### BEGIN check for valid length of customer phone number ###
 	$phone_number_length = length($cid_cb_number);
 	$cid_cb_length_is_valid=0;
@@ -10013,6 +10226,8 @@ sub cid_cb_length_and_fpg
 ### BEGIN No-Agent-No-Queue process ###
 sub no_agent_no_queue_process 
 	{
+	my ($self) = @_;
+
 	$no_agent_no_queue_checked++;
 	$NPsql='';
 	$ADsql='';
@@ -10126,7 +10341,7 @@ sub no_agent_no_queue_process
 			$dbhB = DBI->connect("DBI:mysql:$queuemetrics_dbname:$queuemetrics_server_ip:3306", "$queuemetrics_login", "$queuemetrics_pass")
 			 or die "Couldn't connect to database: " . DBI->errstr;
 
-			if ($DBX) {print "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname\n";}
+			if ($DBX && $AGILOG) {$agi_string = "CONNECTED TO QM DATABASE:  $queuemetrics_server_ip|$queuemetrics_dbname"; &agi_output;}
 			}
 
 		if ($no_agent_action =~ /CALLMENU|INGROUP|DID|EXTENSION|VOICEMAIL|VMAIL_NO_INST/)
@@ -10156,17 +10371,17 @@ sub no_agent_no_queue_process
 					}
 
 				$newcallerid = "\"$callerid <$transfer_cid>\"";
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->set_callerid($newcallerid);
 				print STDERR "Setting CID \"$newcallerid\"\n";
-				checkresult($result);
 				if ($AGILOG) {$agi_string = "callerID changed: \"$callerid\" \<$transfer_cid\> from $CIDcampaign_id";   &agi_output;}
 				}
 			if ($no_agent_action =~ /DID/)
 				{
 				$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->set_callerid($newcallerid);
 				print STDERR "Setting CID \"$newcallerid\"\n";
-				checkresult($result);
 				if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 				if (length($no_agent_action_value) < 1)
 					{$no_agent_action_value = '6666';}
@@ -10177,10 +10392,10 @@ sub no_agent_no_queue_process
 				{
 				$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
 				if ($action_xfer_cid =~ /CLOSER/)
-						{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+					{$newcallerid = "\"$XXqueryCID <$transfer_cid>\"";}
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->set_callerid($newcallerid);
 				print STDERR "Setting CID \"$newcallerid\"\n";
-				checkresult($result);
 				if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 				$DROPexten =	's';
 				$ext_context =	$no_agent_action_value;
@@ -10210,9 +10425,9 @@ sub no_agent_no_queue_process
 					$sthA->finish();
 					}
 				$newcallerid = "\"$VCcallerid <$transfer_cid>\"";
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->set_callerid($newcallerid);
 				print STDERR "Setting CID \"$newcallerid\"\n";
-				checkresult($result);
 				if ($AGILOG) {$agi_string = "callerID changed: $newcallerid";   &agi_output;}
 				if ($no_agent_action =~ /VMAIL_NO_INST/) 
 					{$voicemail_dump_exten = $voicemail_dump_exten_no_inst;}
@@ -10241,13 +10456,16 @@ sub no_agent_no_queue_process
 				# If answer signal config is enabled and the in-group is set to send one at ROUTE, send an Answer signal
 				if ( ($inbound_answer_config > 0) and ($answer_signal =~ /ROUTE/i) ) 
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->answer();
 					if ($AGILOG) {$agi_string = "   Answering call: - $channel|$answer_signal";   &agi_output;}
 					}
 
 				if ($no_delay_call_route =~ /N/)
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence'); # stop music-on-hold process
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
 					### sleep for 99 hundredths of a second
 					usleep(1*990*1000);
@@ -10259,9 +10477,13 @@ sub no_agent_no_queue_process
 					}
 				else
 					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 					$AGI->stream_file('sip-silence');
 					}
 
@@ -10277,15 +10499,13 @@ sub no_agent_no_queue_process
 					}
 
 				if ($AGILOG) {$agi_string = "exiting the VDAD app no agent no queue, transferring call to $DROPexten";   &agi_output;}
-				print "SET CONTEXT $ext_context\n";
-					$result = <STDIN>;
-					checkresult($result);
-				print "SET EXTENSION $DROPexten\n";
-					$result = <STDIN>;
-					checkresult($result);
-				print "SET PRIORITY 1\n";
-					$result = <STDIN>;
-					checkresult($result);
+
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+				$AGI->exec('Goto', "$ext_context,$DROPexten,1");
+
+				cleanup_db();
+				return;
+
 				}
 			}
 
@@ -10293,7 +10513,9 @@ sub no_agent_no_queue_process
 			{
 			if (length($no_agent_action_value) > 0)
 				{
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence');
+				$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 				$AGI->stream_file('sip-silence');
 				if ($no_agent_action_value =~ /\|/)
 					{
@@ -10303,13 +10525,17 @@ sub no_agent_no_queue_process
 						{
 						if (length($no_agent_action_value_array[$w])>0)
 							{
+							$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
 							$AGI->stream_file("$no_agent_action_value_array[$w]");
 							}
 						$w++;
 						}
 					}
 				else
-					{$AGI->stream_file("$no_agent_action_value");}
+					{
+					$self->hangup_handler() if $self->sync_agi_stream($AGI) == -1;
+					$AGI->stream_file("$no_agent_action_value");
+					}
 				}
 			### sleep for 99 hundredths of a second
 			usleep(1*990*1000);
@@ -10334,7 +10560,7 @@ sub no_agent_no_queue_process
 
 		$dbhA->disconnect();
 
-		exit;
+		return;
 		}
 	}
 ### END No-Agent-No-Queue process ###
@@ -10462,7 +10688,11 @@ sub agi_logging
 		my $out_string = "[$now_date] - $module_name - $fagi_channel : $agi_line\n";
 
 		### send the output string to STDERR ###
-		if ( ($log_level == '1') || ($log_level == '3') ) { $AGI->verbose( "$fagi_channel - $agi_line" ); }
+		if ( ($log_level == '1') || ($log_level == '3') ) 
+			{
+			hangup_handler() if sync_agi_stream($AGI) == -1;
+			$AGI->verbose( "$fagi_channel - $agi_line" ); 
+			}
 
 		### Send the output string to $log_fh and flush it ###
 		if ($log_level >=2)
@@ -10597,5 +10827,80 @@ sub trigger_transfer_process
 	#		close(Pout);
 	#		}
 	}
+
+# function to fix the STDIN stream so AGI functions work properly
+# It checks if there is any data sitting in STDIN that should not be there
+# If there is and it is the word HANGUP it removes it and returns -1
+# If there is it removes it and returns 1
+# If there isnt it returns 0
+sub sync_agi_stream {
+	my ($self, $AGI) = @_;
+
+	# Return -1 immediately if hangup was already detected on this call
+	return -1 if $self->{_is_hung_up};
+
+	$AGI ||= $self->{AGI} || $self->{agi};
+	my $in = ($AGI && ($AGI->{_in} || $AGI->{in})) || \*STDIN;
+	my $sel = IO::Select->new($in);
+
+	my $drained_anything = 0;
+
+	while ($sel->can_read(0)) {
+		my $line = <$in>;
+
+		# Socket closed (EOF) or Asterisk sent HANGUP
+		if (!defined($line) || $line =~ /^HANGUP\b/i) {
+			$self->{_is_hung_up} = 1;
+			return -1;
+		}
+
+		# Stale/unexpected line drained from STDIN
+		chomp($line);
+		if ($self->{server}) {
+			$self->{server}->log(2, "Drained unexpected line from AGI STDIN: [$line]");
+		}
+		$drained_anything = 1;
+	}
+
+	return $drained_anything ? 1 : 0;
+}
+
+
+# function to clean up after the db connections
+# checks to see if there are any active statment handles and calls finish on them
+# checks to see if there are any active database handles and calls disconnect on them
+sub cleanup_db
+	{
+	my ($self) = @_;
+
+	eval 
+		{
+		# Finish any active statement handles stored on $self
+		if ($self->{sthA} && $self->{sthA}->{Active}) 
+			{
+			$self->{sthA}->finish();
+			}
+		if ($self->{sthB} && $self->{sthB}->{Active}) 
+			{
+			$self->{sthB}->finish();
+			}
+
+		# Disconnect active database handles stored on $self
+		$self->{dbhA}->disconnect() if $self->{dbhA};
+		$self->{dbhB}->disconnect() if $self->{dbhB};
+		};
+
+	return;
+	}
+
+# function called to handle when a hangup occurs
+sub hangup_handler
+	{
+	my ($self) = @_;
+
+	cleanup_db();
+	die "AGI_HANGUP\n";
+	}
+
 
 1;

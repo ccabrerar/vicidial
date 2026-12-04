@@ -10,7 +10,7 @@
 #
 # /usr/share/astguiclient/AST_VDsales_export_SFTP.pl --campaign=GOODB-GROUP1-GROUP3-GROUP4-SPECIALS-DNC_BEDS --output-format=fixed-as400 --sale-statuses=SALE --debug --filename=BEDSsaleMMDD.txt --date=yesterday --email-list=test@gmail.com --email-sender=test@test.com
 #
-# Copyright (C) 2025  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 # 61219-1118 - First version
@@ -34,6 +34,7 @@
 # 120228-1855 - Added SFTP(Net::SFTP) file transmission option
 # 130312-1016 - Added several SFTP tweeks
 # 250603-0831 - Added --ftp... connection CLI options
+# 261127-1527 - Fix for special characters in URL variables
 #
 
 $txt = '.txt';
@@ -1128,9 +1129,11 @@ sub select_format_loop
 
 			if ( ($ftp_audio_transfer > 0) && (length($ivr_filename) > 3) && (length($ivr_location) > 5) )
 				{
+				$ivr_location =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+				$ivr_location =~ s/([<>\$!])/\\$1/g;
 				@ivr_path = split(/\//,$ivr_location);
 				$path_file = $ivr_path[$#ivr_path];
-				`$wgetbin -q --output-document=$tempdir/$path_file $ivr_location `;
+				`$wgetbin -q --output-document=$tempdir/$path_file -- "$ivr_location" `;
 				}
 			}
 		##### END standard audio lookup #####
@@ -1164,7 +1167,9 @@ sub select_format_loop
 				$rec_countB++;
 				if ($ftp_audio_transfer > 0)
 					{
-					`$wgetbin -q --output-document=$tempdir/$path_file $aryB[2] `;
+					$ivr_location =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+					$ivr_location =~ s/([<>\$!])/\\$1/g;
+					`$wgetbin -q --output-document=$tempdir/$path_file -- "$ivr_location" `;
 					}
 				}
 			$sthB->finish();
@@ -1215,7 +1220,9 @@ sub select_format_loop
 					$rec_countBR++;
 					if ($ftp_audio_transfer > 0)
 						{
-						`$wgetbin -q --output-document=$tempdir/$path_file $aryB[2] `;
+						$ivr_location =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+						$ivr_location =~ s/([<>\$!])/\\$1/g;
+						`$wgetbin -q --output-document=$tempdir/$path_file -- "$ivr_location" `;
 						}
 					}
 				$sthB->finish();

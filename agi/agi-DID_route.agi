@@ -13,7 +13,7 @@
 # ;inbound DID catch-all:
 #exten => _X.,1,AGI(agi-DID_route.agi)
 #
-# Copyright (C) 2025  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # changes:
 # 81007-0324 - First Build
@@ -54,6 +54,7 @@
 # 250924-2156 - Added code for deprecation of "Monitor" application after Asterisk 20
 # 251006-0905 - If recording_dtmf_muting enabled, force use of MixMonitor for recording
 # 251112-1517 - Added alter_cid_name option
+# 261203-1030 - Fix for special characters in URL variables
 #
 
 
@@ -470,13 +471,17 @@ if ($SSdid_system_filter > 0)
 					$filter_url =~ s/--A--uniqueid--B--/$uniqueid/gi;
 					$filter_url =~ s/--A--channel--B--/$channel/gi;
 					$filter_url =~ s/--A--server_ip--B--/$VARserver_ip/gi;
-					$filter_url =~ s/&/\\&/gi;
+					$filter_url =~ s/"/%22/gi;
+					$filter_url =~ s/`/%60/gi;
+					$filter_url =~ s/\\/%5C/gi;
+					$filter_url =~ s/\|/%7C/gi;
+					$filter_url =~ s/\+/%2B/gi;
 					$filter_url =~ s/ /+/gi;
 
 					### insert a new url log entry
 					$SQL_log = "$filter_url";
 					$SQL_log =~ s/;|\||\\//gi;
-					$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date=NOW(),url_type='DID_FILTER',url='$SQL_log',url_response='';";
+					$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date=NOW(),url_type='DID_FILTER',url=\"$SQL_log\",url_response='';";
 					$affected_rows = $dbhA->do($stmtA);
 					$stmtB = "SELECT LAST_INSERT_ID() LIMIT 1;";
 					$sthA = $dbhA->prepare($stmtB) or die "preparing: ",$dbhA->errstr;
@@ -490,7 +495,10 @@ if ($SSdid_system_filter > 0)
 					$sthA->finish();
 					my $secW = time();
 
-					@curl_output = `$curlbin $filter_url`;
+					$filter_url =~ s/[^A-Za-z0-9\-._~:\/?#&\[\]\@!\$()*+,;=%]//g;
+					$filter_url =~ s/([<>|&;()#])/\\$1/g;
+
+					@curl_output = `$curlbin -- "$filter_url" `;
 
 					my $secY = time();
 					my $response_sec = ($secY - $secW);
@@ -1491,13 +1499,17 @@ if ( ($filter_inbound_number =~ /GROUP|URL|DNC_INTERNAL|DNC_CAMPAIGN/) && ($pre_
 			$filter_url =~ s/--A--uniqueid--B--/$uniqueid/gi;
 			$filter_url =~ s/--A--channel--B--/$channel/gi;
 			$filter_url =~ s/--A--server_ip--B--/$VARserver_ip/gi;
-			$filter_url =~ s/&/\\&/gi;
+			$filter_url =~ s/"/%22/gi;
+			$filter_url =~ s/`/%60/gi;
+			$filter_url =~ s/\\/%5C/gi;
+			$filter_url =~ s/\|/%7C/gi;
+			$filter_url =~ s/\+/%2B/gi;
 			$filter_url =~ s/ /+/gi;
 
 			### insert a new url log entry
 			$SQL_log = "$filter_url";
 			$SQL_log =~ s/;|\||\\//gi;
-			$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date=NOW(),url_type='DID_FILTER',url='$SQL_log',url_response='';";
+			$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date=NOW(),url_type='DID_FILTER',url=\"$SQL_log\",url_response='';";
 			$affected_rows = $dbhA->do($stmtA);
 			$stmtB = "SELECT LAST_INSERT_ID() LIMIT 1;";
 			$sthA = $dbhA->prepare($stmtB) or die "preparing: ",$dbhA->errstr;
@@ -1511,7 +1523,10 @@ if ( ($filter_inbound_number =~ /GROUP|URL|DNC_INTERNAL|DNC_CAMPAIGN/) && ($pre_
 			$sthA->finish();
 			my $secW = time();
 
-			@curl_output = `$curlbin $filter_url`;
+			$filter_url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+			$filter_url =~ s/([<>\$!])/\\$1/g;
+
+			@curl_output = `$curlbin -- "$filter_url" `;
 
 			my $secY = time();
 			my $response_sec = ($secY - $secW);

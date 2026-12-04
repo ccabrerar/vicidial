@@ -108,6 +108,7 @@
 # 260424-1644 - Fix for rare Auto-Alt Dial issue
 # 260515-1936 - Added internal logging
 # 260902-1608 - Fix for systems with overloaded Khomp servers
+# 261127-1524 - Fix for special characters in URL variables
 #
 
 # defaults for PreFork
@@ -2015,7 +2016,6 @@ sub process_request
 											$queuemetrics_socket_url =~ s/--A--last_name--B--/$last_name/gi;
 											$queuemetrics_socket_url =~ s/--A--postal_code--B--/$postal_code/gi;
 											$queuemetrics_socket_url =~ s/ /+/gi;
-											$queuemetrics_socket_url =~ s/&/\\&/gi;
 											}
 										$socket_send_data_begin='?';
 										$socket_send_data = "time_id=$secX&call_id=$VD_callerid&queue=$VD_campaign_id&agent=$VD_agent&verb=COMPLETECALLER&data1=$VD_stage&data2=$VD_call_length&data3=$queue_position&data4=$data_four";
@@ -2024,7 +2024,8 @@ sub process_request
 										### send queue_log data to the queuemetrics_socket_url ###
 										$compat_url = "$queuemetrics_socket_url$socket_send_data_begin$socket_send_data";
 										$compat_url =~ s/ /+/gi;
-										$compat_url =~ s/&/\\&/gi;
+										$compat_url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%]//g;
+										$compat_url =~ s/([<>|&;()#])/\\$1/g;
 
 										$launch = $PATHhome . "/AST_send_URL.pl";
 										$launch .= " --SYSLOG" if ($SYSLOG);
@@ -3773,11 +3774,11 @@ sub khomp_api_login
 	if ($khomp_api_check_ssl == 0)
 		{
 		$agi_string = "--    KHOMP SSL VERIFICATION DISABLE!";   &agi_output;
-		$curl_cmd = "$curlbin --insecure -sS --data \'$login_json\' $khomp_api_login_url";
+		$curl_cmd = "$curlbin --insecure -sS --data \'$login_json\' -- \"$khomp_api_login_url\"";
 		}
 	else
 		{
-		$curl_cmd = "$curlbin -sS --data \'$login_json\' $khomp_api_login_url";
+		$curl_cmd = "$curlbin -sS --data \'$login_json\' -- \"$khomp_api_login_url\"";
 		}
 
 	$agi_string = "--    KHOMP CURL COMMAND: $curl_cmd";   &agi_output;
@@ -3829,11 +3830,11 @@ sub khomp_json_api
 	if ($khomp_api_check_ssl == 0)
 		{
 		$agi_string = "--    KHOMP SSL VERIFICATION DISABLE!";   &agi_output;
-		$curl_cmd = "$curlbin --insecure -sS --data \'$khomp_json\' $khomp_api_url";
+		$curl_cmd = "$curlbin --insecure -sS --data \'$khomp_json\' -- \"$khomp_api_url\"";
 		}
 	else
 		{
-		$curl_cmd = "$curlbin -sS --data \'$khomp_json\' $khomp_api_url";
+		$curl_cmd = "$curlbin -sS --data \'$khomp_json\' -- \"$khomp_api_url\"";
 		}
 
 	$agi_string = "--    KHOMP CURL COMMAND: $curl_cmd";   &agi_output;

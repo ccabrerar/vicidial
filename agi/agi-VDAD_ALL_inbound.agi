@@ -271,6 +271,7 @@
 # 251020-0836 - Added code for recording_dtmf_muting, fix for stereo call recording
 # 260403-2249 - Added vicidial_max_inbound_cache logging
 # 260729-0102 - Added address2 variable population
+# 261203-1034 - Fix for special characters in URL variables
 #
 
 $script = 'agi-VDAD_ALL_inbound.agi';
@@ -4223,8 +4224,6 @@ while ( ($drop_timer <= $DROP_TIME) && ($wait_in_queue > 0) && ($MCdrop_override
 							$queuemetrics_socket_url =~ s/--A--middle_initial--B--/$middle_initial/gi;
 							$queuemetrics_socket_url =~ s/--A--last_name--B--/$last_name/gi;
 							$queuemetrics_socket_url =~ s/--A--postal_code--B--/$postal_code/gi;
-							$queuemetrics_socket_url =~ s/ /+/gi;
-							$queuemetrics_socket_url =~ s/&/\\&/gi;
 							}
 						$socket_send_data_begin='?';
 						$socket_send_data = "time_id=$now_date_epoch&call_id=$YqueryCID&queue=$channel_group&agent=Agent/$VDADuser&verb=CONNECT&data1=$drop_timer&data2=&data3=&data4=$dataSS";
@@ -4232,8 +4231,14 @@ while ( ($drop_timer <= $DROP_TIME) && ($wait_in_queue > 0) && ($MCdrop_override
 							{$socket_send_data_begin='&';}
 						### send queue_log data to the queuemetrics_socket_url ###
 						$compat_url = "$queuemetrics_socket_url$socket_send_data_begin$socket_send_data";
+						$compat_url =~ s/"/%22/gi;
+						$compat_url =~ s/`/%60/gi;
+						$compat_url =~ s/\\/%5C/gi;
+						$compat_url =~ s/\|/%7C/gi;
+						$compat_url =~ s/\+/%2B/gi;
 						$compat_url =~ s/ /+/gi;
-						$compat_url =~ s/&/\\&/gi;
+						$compat_url =~ s/[^A-Za-z0-9\-._~:\/?#&\[\]\@!\$()*+,;=%]//g;
+						$compat_url =~ s/([<>|&;()#])/\\$1/g;
 
 						$launch = $PATHhome . "/AST_send_URL.pl";
 						$launch .= " --SYSLOG" if ($SYSLOG);

@@ -137,6 +137,7 @@
 # 251001-1837 - Fix for rare Stereo recording filename issue
 # 251020-0835 - Added code for recording_dtmf_muting, fix for stereo call recording
 # 260902-1607 - Fix for systems with overloaded Khomp servers
+# 261203-1033 - Fix for special characters in URL variables
 #
 
 $script = 'agi-VDAD_ALL_outbound.agi';
@@ -2450,8 +2451,6 @@ if ($call_handle_method =~ /SURVEY/)
 						$queuemetrics_socket_url =~ s/--A--middle_initial--B--/$middle_initial/gi;
 						$queuemetrics_socket_url =~ s/--A--last_name--B--/$last_name/gi;
 						$queuemetrics_socket_url =~ s/--A--postal_code--B--/$postal_code/gi;
-						$queuemetrics_socket_url =~ s/ /+/gi;
-						$queuemetrics_socket_url =~ s/&/\\&/gi;
 						}
 					#### run for CONNECT
 					$socket_send_data_begin='?';
@@ -2460,8 +2459,14 @@ if ($call_handle_method =~ /SURVEY/)
 						{$socket_send_data_begin='&';}
 					### send queue_log data to the queuemetrics_socket_url ###
 					$compat_url = "$queuemetrics_socket_url$socket_send_data_begin$socket_send_data";
+					$compat_url =~ s/"/%22/gi;
+					$compat_url =~ s/`/%60/gi;
+					$compat_url =~ s/\\/%5C/gi;
+					$compat_url =~ s/\|/%7C/gi;
+					$compat_url =~ s/\+/%2B/gi;
 					$compat_url =~ s/ /+/gi;
-					$compat_url =~ s/&/\\&/gi;
+					$compat_url =~ s/[^A-Za-z0-9\-._~:\/?#&\[\]\@!\$()*+,;=%]//g;
+					$compat_url =~ s/([<>|&;()#])/\\$1/g;
 
 					$launch = $PATHhome . "/AST_send_URL.pl";
 					$launch .= " --SYSLOG" if ($SYSLOG);
@@ -2488,8 +2493,14 @@ if ($call_handle_method =~ /SURVEY/)
 						{$socket_send_data_begin='&';}
 					### send queue_log data to the queuemetrics_socket_url ###
 					$compat_url = "$queuemetrics_socket_url$socket_send_data_begin$socket_send_data";
+					$compat_url =~ s/"/%22/gi;
+					$compat_url =~ s/`/%60/gi;
+					$compat_url =~ s/\\/%5C/gi;
+					$compat_url =~ s/\|/%7C/gi;
+					$compat_url =~ s/\+/%2B/gi;
 					$compat_url =~ s/ /+/gi;
-					$compat_url =~ s/&/\\&/gi;
+					$compat_url =~ s/[^A-Za-z0-9\-._~:\/?#&\[\]\@!\$()*+,;=%]//g;
+					$compat_url =~ s/([<>|&;()#])/\\$1/g;
 
 					$launch = $PATHhome . "/AST_send_URL.pl";
 					$launch .= " --SYSLOG" if ($SYSLOG);
@@ -4157,8 +4168,6 @@ while ($drop_timer <= $DROP_TIME)
 							$queuemetrics_socket_url =~ s/--A--middle_initial--B--/$middle_initial/gi;
 							$queuemetrics_socket_url =~ s/--A--last_name--B--/$last_name/gi;
 							$queuemetrics_socket_url =~ s/--A--postal_code--B--/$postal_code/gi;
-							$queuemetrics_socket_url =~ s/ /+/gi;
-							$queuemetrics_socket_url =~ s/&/\\&/gi;
 							}
 						$socket_send_data_begin='?';
 						$socket_send_data = "time_id=$now_date_epoch&call_id=$callerid&queue=$VDADcampaign&agent=Agent/$VDADuser&verb=CONNECT&data1=$drop_timer&data2=&data3=&data4=$queuemetrics_phone_environment$pe_append";
@@ -4166,8 +4175,14 @@ while ($drop_timer <= $DROP_TIME)
 							{$socket_send_data_begin='&';}
 						### send queue_log data to the queuemetrics_socket_url ###
 						$compat_url = "$queuemetrics_socket_url$socket_send_data_begin$socket_send_data";
+						$compat_url =~ s/"/%22/gi;
+						$compat_url =~ s/`/%60/gi;
+						$compat_url =~ s/\\/%5C/gi;
+						$compat_url =~ s/\|/%7C/gi;
+						$compat_url =~ s/\+/%2B/gi;
 						$compat_url =~ s/ /+/gi;
-						$compat_url =~ s/&/\\&/gi;
+						$compat_url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+						$compat_url =~ s/([<>|&;()#])/\\$1/g;
 
 						$launch = $PATHhome . "/AST_send_URL.pl";
 						$launch .= " --SYSLOG" if ($SYSLOG);
@@ -5570,8 +5585,6 @@ while ($drop_timer <= $DROP_TIME)
 							$queuemetrics_socket_url =~ s/--A--middle_initial--B--/$middle_initial/gi;
 							$queuemetrics_socket_url =~ s/--A--last_name--B--/$last_name/gi;
 							$queuemetrics_socket_url =~ s/--A--postal_code--B--/$postal_code/gi;
-							$queuemetrics_socket_url =~ s/ /+/gi;
-							$queuemetrics_socket_url =~ s/&/\\&/gi;
 							}
 						$socket_send_data_begin='?';
 						$socket_send_data = "time_id=$now_date_epoch&call_id=$callerid&queue=$VDADcampaign&agent=Agent/$VDADuser&verb=CONNECT&data1=$drop_timer&data2=&data3=&data4=$queuemetrics_phone_environment$pe_append";
@@ -5579,8 +5592,14 @@ while ($drop_timer <= $DROP_TIME)
 							{$socket_send_data_begin='&';}
 						### send queue_log data to the queuemetrics_socket_url ###
 						$compat_url = "$queuemetrics_socket_url$socket_send_data_begin$socket_send_data";
+						$compat_url =~ s/"/%22/gi;
+						$compat_url =~ s/`/%60/gi;
+						$compat_url =~ s/\\/%5C/gi;
+						$compat_url =~ s/\|/%7C/gi;
+						$compat_url =~ s/\+/%2B/gi;
 						$compat_url =~ s/ /+/gi;
-						$compat_url =~ s/&/\\&/gi;
+						$compat_url =~ s/[^A-Za-z0-9\-._~:\/?#&\[\]\@!\$()*+,;=%]//g;
+						$compat_url =~ s/([<>|&;()#])/\\$1/g;
 
 						$launch = $PATHhome . "/AST_send_URL.pl";
 						$launch .= " --SYSLOG" if ($SYSLOG);
@@ -7144,11 +7163,11 @@ sub khomp_api_login
         if ($khomp_api_check_ssl == 0)
                 {
                 $agi_string = "--    KHOMP SSL VERIFICATION DISABLE!";   &agi_output;
-                $curl_cmd = "$curlbin --insecure -sS --data \'$login_json\' $khomp_api_login_url";
+                $curl_cmd = "$curlbin --insecure -sS --data \'$login_json\' -- \"$khomp_api_login_url\"";
                 }
         else
                 {
-                $curl_cmd = "$curlbin -sS --data \'$login_json\' $khomp_api_login_url";
+                $curl_cmd = "$curlbin -sS --data \'$login_json\' -- \"$khomp_api_login_url\"";
                 }
 	
 	$agi_string = "--    KHOMP CURL COMMAND: $curl_cmd";   &agi_output;
@@ -7197,11 +7216,11 @@ sub khomp_json_api
 	if ($khomp_api_check_ssl == 0) 
 		{ 
 		$agi_string = "--    KHOMP SSL VERIFICATION DISABLE!";   &agi_output;
-		$curl_cmd = "$curlbin --insecure -sS --data \'$khomp_json\' $khomp_api_url";
+		$curl_cmd = "$curlbin --insecure -sS --data \'$khomp_json\' -- \"$khomp_api_url\"";
 		}
 	else
 		{
-		$curl_cmd = "$curlbin -sS --data \'$khomp_json\' $khomp_api_url";
+		$curl_cmd = "$curlbin -sS --data \'$khomp_json\' -- \"$khomp_api_url\"";
 		}
 
 	$agi_string = "--    KHOMP CURL COMMAND: $curl_cmd";   &agi_output;

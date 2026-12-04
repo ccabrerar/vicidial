@@ -190,9 +190,10 @@
 # 260903-1914 - Added -ra-delay=X flag
 # 260910-0116 - Small fix for PJSIP
 # 260922-1609 - Added ability for multiple contacts on PJSIP phones
+# 261127-1535 - Fix for special characters in URL variables
 #
 
-$build = '260922-1609';
+$build = '261127-1535';
 
 $DB=0; # Debug flag
 $teodDB=0; # flag to log Timeclock End of Day processes to log file
@@ -3092,17 +3093,19 @@ if ( ($active_voicemail_server =~ /$server_ip/) && ((length($active_voicemail_se
 		while ($sthArows > $vmb_ct)
 			{
 			@aryA = $sthA->fetchrow_array;
-			$aVG_voicemail_id[$vmb_ct] =			$aryA[0];
-			$aVG_voicemail_greeting[$vmb_ct] =		$aryA[1];
+			$aVG_voicemail_id[$vmb_ct] =		$aryA[0];
+			$aVG_voicemail_greeting[$vmb_ct] =	$aryA[1];
 			$vmb_ct++;
 			}
 
 		$vmb_ct=0;
 		while ($sthArows > $vmb_ct)
 			{
-			$VG_voicemail_id =				$aVG_voicemail_id[$vmb_ct];
-			$VG_voicemail_greeting =		$aVG_voicemail_greeting[$vmb_ct];
-			
+			$VG_voicemail_id =			$aVG_voicemail_id[$vmb_ct];
+			$VG_voicemail_greeting =	$aVG_voicemail_greeting[$vmb_ct];
+			$VG_voicemail_id		=~ s/[^\p{L}\p{N}._-]//gi;
+			$VG_voicemail_greeting	=~ s/[^\p{L}\p{N}._-]//gi;
+	
 			$gsm='.gsm';
 			$wav='.wav';
 			$audio_file_copied=0;
@@ -3170,16 +3173,18 @@ if ( ($active_voicemail_server =~ /$server_ip/) && ((length($active_voicemail_se
 		while ($sthArows > $vmb_ct)
 			{
 			@aryA = $sthA->fetchrow_array;
-			$aVG_voicemail_id[$vmb_ct] =			$aryA[0];
-			$aVG_voicemail_greeting[$vmb_ct] =		$aryA[1];
+			$aVG_voicemail_id[$vmb_ct] =		$aryA[0];
+			$aVG_voicemail_greeting[$vmb_ct] =	$aryA[1];
 			$vmb_ct++;
 			}
 
 		$vmb_ct=0;
 		while ($sthArows > $vmb_ct)
 			{
-			$VG_voicemail_id =				$aVG_voicemail_id[$vmb_ct];
-			$VG_voicemail_greeting =		$aVG_voicemail_greeting[$vmb_ct];
+			$VG_voicemail_id =			$aVG_voicemail_id[$vmb_ct];
+			$VG_voicemail_greeting =	$aVG_voicemail_greeting[$vmb_ct];
+			$VG_voicemail_id		=~ s/[^\p{L}\p{N}._-]//gi;
+			$VG_voicemail_greeting	=~ s/[^\p{L}\p{N}._-]//gi;
 
 			$gsm='.gsm';
 			$wav='.wav';
@@ -6026,12 +6031,20 @@ if ($active_asterisk_server =~ /Y/)
 		if ($ara_url ne '')
 			{
 			$ara_url =~ s/ /+/gi;
-			$ara_url =~ s/&/\\&/gi;
+			$ara_url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%]//g;
+			$ara_url =~ s/([<>|&;()#!$])/\\$1/g;
 			$launch = $PATHhome . "/AST_send_URL.pl";
 			$launch .= " --SYSLOG" if ($SYSLOG);
 			$launch .= " --lead_id=0";
 			$launch .= " --function=QM_SOCKET_SEND";
 			$launch .= " --compat_url=" . $ara_url;
+
+			### open the ara log file for writing ###
+			if (!$araLOGfile) {$teodLOGfile = "$PATHlogs/ara.$year-$mon-$mday";}
+			open(Lout, ">>$teodLOGfile")
+					|| die "Can't open $teodLOGfile: $!\n";
+			print Lout "$now_date|$launch|\n";
+			close(Lout);
 
 			system($launch . ' &');
 			}
@@ -6625,7 +6638,9 @@ if ( ($active_asterisk_server =~ /Y/) && ( ($sounds_update =~ /Y/) || ($upload_a
 ################################################################################
 #####  BEGIN  process triggers
 ################################################################################
-$stmtA = "SELECT trigger_id,user,trigger_lines,trigger_name FROM vicidial_process_triggers where server_ip='$server_ip' and trigger_run='1' and trigger_time < NOW() order by trigger_time limit 1;";
+$altTRIGGER='and trigger_name="NANPA updater SCREEN" and trigger_lines LIKE "/usr/share/astguiclient/nanpa_type_filter.pl%" and trigger_lines NOT LIKE "%\n%" and trigger_lines NOT LIKE "%\r%" and trigger_lines NOT LIKE "%\\%" and trigger_lines NOT LIKE "%;%"';
+if (-e '/etc/ast-triggers-allowed.txt') {$altTRIGGER='';}
+$stmtA = "SELECT trigger_id,user,trigger_lines,trigger_name FROM vicidial_process_triggers where server_ip='$server_ip' and trigger_run='1' and trigger_time < NOW() $altTRIGGER order by trigger_time limit 1;";
 $sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 $sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
 $sthBrows=$sthA->rows;
@@ -6715,6 +6730,7 @@ if ($SSenable_auto_reports > 0)
 		while ($sthBrows > $r)
 			{
 			$temp_report = $report_idARY[$r];
+			$temp_report =~ s/[^\p{L}\p{N}._-]//gi;
 			$ar_command = "$PATHhome/AST_email_web_report.pl --quiet --remove-images --remove-links --log-to-adminlog --report-id=$temp_report ";
 
 			if ($DB) {print "starting automated report process in a screen... |AR$temp_report|\n";}
@@ -6764,6 +6780,7 @@ if ($SSenable_drop_lists > 0)
 		while ($sthBrows > $r)
 			{
 			$temp_droplist = $dl_idARY[$r];
+			$temp_droplist =~ s/[^\p{L}\p{N}._-]//gi;
 			$ar_command = "$PATHhome/AST_droplist_process.pl --quiet --log-to-adminlog --dl-id=$temp_droplist ";
 
 			if ($DB) {print "starting drop list process in a screen... |AR$temp_droplist|\n";}
@@ -6853,6 +6870,7 @@ if ( ($SScall_quota_lead_ranking > 0) && ($THISserver_voicemail > 0) )
 			if ( (length($TESTcall_quota_run_time) >= 4) && ($TESTcall_quota_run_time =~ /,$min_test,/) ) 
 				{
 				$temp_campaign = $CQcampaign_idARY[$r];
+				$temp_campaign =~ s/[^\p{L}\p{N}._-]//gi;
 				$cq_command = "$PATHhome/AST_VDcall_quotas.pl --debug --log-to-adminlog --campaign=$temp_campaign ";
 
 				if ($DB) {print "starting call quota lead ranking process in a screen... |CQ$temp_campaign|   |$call_quota_run_time|$min_test|\n";}
