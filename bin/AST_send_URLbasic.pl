@@ -5,10 +5,11 @@
 # DESCRIPTION:
 # This script is spawned by the agent interface to run for URLs in the background
 #
-# Copyright (C) 2015  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 # 150711-1227 - First Build
+# 261127-0913 - Fix for URL-safe characters, script isn't used anymore
 #
 
 $|++;
@@ -158,14 +159,18 @@ if (length($url_id) > 0)
 
 	if (length($url) > 5) 
 		{
+		$url =~ s/"/%22/gi;
+		$url =~ s/`/%60/gi;
+		$url =~ s/\\/%5C/gi;
+		$url =~ s/\|/%7C/gi;
+		$url =~ s/+/%2B/gi;
 		$url =~ s/ /+/gi;
-		$url =~ s/&/\\&/gi;
-		$url =~ s/'/\\'/gi;
-		$url =~ s/"/\\"/gi;
+		$url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+		$url =~ s/([<>$!])/\\$1/g;
 
 		my $secW = time();
 
-		`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX $url `;
+		`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX -- "$url" `;
 
 		$event_string="$function|$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX $url|";
 		&event_logger;

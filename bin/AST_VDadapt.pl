@@ -65,9 +65,10 @@
 # 250218-1613 - Modified master loop to use microseconds instead of a counter to execute drop/dial level/shared dialing functions
 # 251205-0949 - Added adaptive_percentmax_percentage option and ADAPT_PERCENTMAX dial_method, fix for dropped cached counts
 # 260515-1938 - Added internal logging
+# 261127-1529 - Fix for special characters in URL variables
 #
 
-$build='260515-1938';
+$build='261127-1529';
 $script_name = 'AST_VDadapt.pl';
 # constants
 $DB=0;  # Debug flag, set to 0 for no debug messages, On an active system this will generate lots of lines of output per minute
@@ -1828,6 +1829,7 @@ while ($master_loop < $CLIloops)
 				### If last waiting-count was 0 and new waiting-count is greater than 0, trigger ON URL
 				if ( ($vacWCUcountNF > 0) && ($WCUlistNFct < 1) ) 
 					{
+					$last_group_id =~ s/[^\p{L}\p{N}\-._]//g;
 					$launch = $PATHhome . "/AST_send_URL.pl";
 					$launch .= " --SYSLOG" if ($SYSLOG);
 					$launch .= " --lead_id=0";
@@ -1848,6 +1850,7 @@ while ($master_loop < $CLIloops)
 					### If last waiting-count greater than 0 and new waiting-count is 0, trigger OFF URL
 					if ( ($vacWCUcountNF < 1) && ($WCUlistNFct > 0) ) 
 						{
+						$last_group_id =~ s/[^\p{L}\p{N}\-._]//g;
 						$launch = $PATHhome . "/AST_send_URL.pl";
 						$launch .= " --SYSLOG" if ($SYSLOG);
 						$launch .= " --lead_id=0";
@@ -2368,13 +2371,18 @@ while ($master_loop < $CLIloops)
 												$abandon_hopper_url =~ s/--A--abandon_time--B--/$temp_abandon_time/gi;
 												$abandon_hopper_url =~ s/--A--reject_reason--B--/$temp_reject_reason/gi;
 												$abandon_hopper_url =~ s/--A--check_status--B--/$temp_check_status/gi;
-												$abandon_hopper_url =~ s/ /+/gi;
-												$abandon_hopper_url =~ s/&/\\&/gi;
+												$url = $abandon_hopper_url;
+												$url =~ s/"/%22/gi;
+												$url =~ s/`/%60/gi;
+												$url =~ s/\\/%5C/gi;
+												$url =~ s/\|/%7C/gi;
+												$url =~ s/\+/%2B/gi;
+												$url =~ s/ /+/gi;
 
 												### insert a new url log entry
-												$SQL_log = "$abandon_hopper_url";
+												$SQL_log = "$url";
 												$SQL_log =~ s/;|\||\\//gi;
-												$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date='$now_date',url_type='abandonchk',url='$SQL_log',url_response='';";
+												$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date='$now_date',url_type='abandonchk',url=\"$SQL_log\",url_response='';";
 												$affected_rows = $dbhA->do($stmtA);
 												$stmtB = "SELECT LAST_INSERT_ID() LIMIT 1;";
 												$sthA = $dbhA->prepare($stmtB) or die "preparing: ",$dbhA->errstr;
@@ -2387,13 +2395,12 @@ while ($master_loop < $CLIloops)
 													}
 												$sthA->finish();
 
-												$url = $abandon_hopper_url;
-												$url =~ s/'/\\'/gi;
-												$url =~ s/"/\\"/gi;
+												$url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+												$url =~ s/([<>\$!])/\\$1/g;
 
 												$secW = int(time());
 
-												`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX $url `;
+												`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX -- "$url" `;
 
 												$secY = int(time());
 												$response_sec = ($secY - $secW);

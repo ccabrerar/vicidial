@@ -9,7 +9,7 @@
 #
 # /usr/share/astguiclient/AST_email_web_report.pl --email-list=test@gmail.com --email-sender=test@test.com
 #
-# Copyright (C) 2024  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 # 90225-1247 - First version
@@ -23,6 +23,7 @@
 # 170825-1114 - Added report filename_override option
 # 200601-0941 - Added support to launch an SFTP process using settings containers, added settings container CLI option for Email/FTP settings
 # 240401-1341 - Added vicidial_pending_ar table entries
+# 261127-1534 - Fix for special characters in URL variables
 #
 
 $txt = '.txt';
@@ -678,8 +679,11 @@ $stmtB="INSERT INTO vicidial_pending_ar SET start_datetime='$timestamp', user='$
 $Iaffected_rows = $dbhA->do($stmtB);
 if ($DB) {print "Pending AR entry inserted:   $Iaffected_rows|$stmtB\n";}
 
+$location =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+$location =~ s/([<>\$!])/\\$1/g;
+
 if (!$Q) {print "Running Report $ship_date\n$location\n";}
-`/usr/bin/wget --auth-no-challenge --http-user=$http_user --http-password=$http_pass --output-document=/tmp/X$HTMLfile --output-file=/tmp/Y$HTMLfileLOG $location `;
+`/usr/bin/wget --auth-no-challenge --http-user=$http_user --http-password=$http_pass --output-document=/tmp/X$HTMLfile --output-file=/tmp/Y$HTMLfileLOG -- "$location" `;
 
 if ($DBX > 0) {print "DEBUG: |/usr/bin/wget --auth-no-challenge --http-user=$http_user --http-password=$http_pass --output-document=/tmp/X$HTMLfile --output-file=/tmp/Y$HTMLfileLOG |";}
 

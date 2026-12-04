@@ -8,13 +8,14 @@
 #
 # It is recommended that you run this program on the local Asterisk machine
 #
-# Copyright (C) 2014  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 # 130822-1645 - first build
 # 131003-1725 - Added exclude filter settings
 # 140501-0709 - Added include filter settings
 # 140702-2252 - Added prefix phone type of V as landline
+# 261127-1523 - Fix for special characters in URL variables
 #
 
 $secX = time();
@@ -404,7 +405,7 @@ while ($sthArows > $rec_count)
 		$postdata = "user=$PREFIX_user&pass=$PREFIX_pass&phone_number=$batch_phones";
 		$tempurl = $PREFIX_url;
 		$tempfilename = "$lead_ids[$rec_count]$phones[$rec_count]$secTEMP" . '.txt';
-		$temp_wget = "$wgetbin -q --output-document=/tmp/$tempfilename $tempurl --post-data=\"$postdata\" ";
+		$temp_wget = "$wgetbin -q --output-document=/tmp/$tempfilename \"$tempurl\" --post-data=\"$postdata\" ";
 		if ($DBX > 0) {print STDERR "$temp_wget\n";}
 		@wget_output = `$temp_wget `;
 

@@ -7,10 +7,11 @@
 # Call this script like this:
 # /var/lib/asterisk/agi-bin/piper_generate.pl --debug --voice=en_US-amy-low --dialog=Hello\ There
 #
-# Copyright (C) 2025  Matt Florell, Mike Cargile <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell, Mike Cargile <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES:
 # 251014-1211 - First build based on cepstral_generate.pl
+# 261203-1034 - Fix for special characters in URL variables
 #
 
 # piper defaults:
@@ -390,7 +391,7 @@ sub real_gen_piper {
 
 
                 # build the command to call piper and give it the text file to generate
-                my $command="curl -X POST -H 'Content-Type: application/json' -d '". $json ."' -o " . $tmpwavepath . " " . $url;
+                my $command="curl -X POST -H 'Content-Type: application/json' -d '". $json ."' -o " . $tmpwavepath . " \"" . $url . "\"";
 
                 # execute the command
                 system($command);

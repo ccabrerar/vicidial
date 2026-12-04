@@ -30,11 +30,12 @@
 #
 # NOTE: For Asterisk 1.4, use a pipe instead of a comma in the Park Call AGI IVR field
 #
-# Copyright (C) 2020  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # changes:
 # 150814-1119 - First build based on park_call_IVR_example.agi script
 # 201002-1538 - Allowed for secure sounds_web_server setting
+# 261203-1029 - Fix for special characters in URL variables
 #
 
 $script = 'park_call_IVR_cf_collect.agi';
@@ -358,11 +359,17 @@ if ($VACcount > 0)
 
 			### URL to be sent to populate the custom field value that was collected from the customer
 			$parse_url = "$sounds_web_server_URL_prefix/agc/update_cf_ivr.php\?lead_id=$VAC_lead_id&caller_id=$callerid&list_id=$VL_list_id&field=$custom_field&value=$customer_id_number&user=$VLA_user";
+			$parse_url =~ s/"/%22/gi;
+			$parse_url =~ s/`/%60/gi;
+			$parse_url =~ s/\\/%5C/gi;
+			$parse_url =~ s/\|/%7C/gi;
+			$parse_url =~ s/\+/%2B/gi;
+			$parse_url =~ s/ /+/gi;
 
 			### insert a new url log entry
 			$SQL_log = "$parse_url";
 			$SQL_log =~ s/;|\||\\//gi;
-			$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date='$now_date',url_type='park_ivr_cf',url='$SQL_log',url_response='';";
+			$stmtA = "INSERT INTO vicidial_url_log SET uniqueid='$uniqueid',url_date='$now_date',url_type='park_ivr_cf',url=\"$SQL_log\",url_response='';";
 			$affected_rows = $dbhA->do($stmtA);
 			$stmtB = "SELECT LAST_INSERT_ID() LIMIT 1;";
 			$sthA = $dbhA->prepare($stmtB) or die "preparing: ",$dbhA->errstr;
@@ -376,15 +383,12 @@ if ($VACcount > 0)
 			$sthA->finish();
 
 			$url = $parse_url;
-			$url =~ s/'/\\'/gi;
-			$url =~ s/"/\\"/gi;
-			$url =~ s/ /+/gi;
-			$url =~ s/&/\\&/gi;
-			$url =~ s/\?/\\?/gi;
+			$url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+			$url =~ s/([<>\$!])/\\$1/g;
 
 			my $secW = time();
 
-			`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX $url `;
+			`$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX -- "$url" `;
 
 		#	$event_string="$function|$wgetbin --no-check-certificate --output-document=/tmp/ASUBtmpD$US$url_id$US$secX --output-file=/tmp/ASUBtmpF$US$url_id$US$secX $url|";
 			

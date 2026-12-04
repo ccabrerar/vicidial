@@ -18,7 +18,7 @@
 #
 #  MAKE SURE YOU TEST THAT THIS IS WORKING MANUALLY!!!
 #
-# Copyright (C) 2023  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 # 61219-1118 - First version
@@ -48,6 +48,7 @@
 # 220307-0915 - Added 'tab-CSScustomUSA' format
 # 230115-0856 - Added FTPSSL transmission of files
 # 230115-1524 - Added --filedate-calldate option
+# 261127-1525 - Fix for special characters in URL variables
 #
 
 $txt = '.txt';
@@ -1220,13 +1221,16 @@ sub select_format_loop
 				@ivr_path = split(/\//,$ivr_location);
 				$path_file = $ivr_path[$#ivr_path];
 
+				$ivr_location =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+				$ivr_location =~ s/([<>\$!])/\\$1/g;
+
 				$wget_output = " -q";
 				$wget_http = "";
 				if ($DBX > 0)
 					{$wget_output='';}
 				if ( (length($http_user)>0) && (length($http_pass)>0) )
 					{$wget_http = " --http-user=$http_user --http-password=$http_pass";}
-				$wget_cmd = "$wgetbin$wget_output$wget_http --output-document=$tempdir/$path_file $ivr_location";
+				$wget_cmd = "$wgetbin$wget_output$wget_http --output-document=$tempdir/$path_file -- \"$ivr_location\"";
 				if ($DBX > 0)
 					{print "$wget_cmd\n";}
 				`$wget_cmd `;
@@ -1262,13 +1266,15 @@ sub select_format_loop
 				$rec_countB++;
 				if ($ftp_audio_transfer > 0)
 					{
+					$ivr_location =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+					$ivr_location =~ s/([<>\$!])/\\$1/g;
 					$wget_output = " -q";
 					$wget_http = "";
 					if ($DBX > 0)
 						{$wget_output='';}
 					if ( (length($http_user)>0) && (length($http_pass)>0) )
 						{$wget_http = " --http-user=$http_user --http-password=$http_pass";}
-					$wget_cmd = "$wgetbin$wget_output$wget_http --output-document=$tempdir/$path_file $aryB[2]";
+					$wget_cmd = "$wgetbin$wget_output$wget_http --output-document=$tempdir/$path_file -- \"$ivr_location\"";
 					if ($DBX > 0)
 						{print "$wget_cmd\n";}
 					`$wget_cmd `;
@@ -1325,13 +1331,15 @@ sub select_format_loop
 						$rec_countBR++;
 						if ($ftp_audio_transfer > 0)
 							{
+							$ivr_location =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+							$ivr_location =~ s/([<>\$!])/\\$1/g;
 							$wget_output = " -q";
 							$wget_http = "";
 							if ($DBX > 0)
 								{$wget_output='';}
 							if ( (length($http_user)>0) && (length($http_pass)>0) )
 								{$wget_http = " --http-user=$http_user --http-password=$http_pass";}
-							$wget_cmd = "$wgetbin$wget_output$wget_http --output-document=$tempdir/$path_file $aryB[2]";
+							$wget_cmd = "$wgetbin$wget_output$wget_http --output-document=$tempdir/$path_file -- \"$ivr_location\"";
 							if ($DBX > 0)
 								{print "$wget_cmd\n";}
 							`$wget_cmd `;
