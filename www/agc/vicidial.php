@@ -764,10 +764,11 @@
 # 261101-1945 - Added setWTTimeout timer option, Added webrtc_ping feature
 # 261110-1402 - Added date-time to several alert displays
 # 261120-1859 - Fix for rare Stereo Call Recording issue
+# 261204-1442 - Allow phone_login with dashes and underscores
 #
 
-$version = '2.14-730c';
-$build = '261120-1859';
+$version = '2.14-731c';
+$build = '261204-1442';
 $php_script = 'vicidial.php';
 $mel=1;					# Mysql Error Log enabled = 1
 $mysql_log_count=110;
@@ -1027,7 +1028,7 @@ if ($non_latin < 1)
 	$VD_pass=preg_replace("/[^-\.\+\/\=_0-9a-zA-Z]/","",$VD_pass);
 	$new_pass1=preg_replace("/[^-_0-9a-zA-Z]/","",$new_pass1);
 	$new_pass2=preg_replace("/[^-_0-9a-zA-Z]/","",$new_pass2);
-	$phone_login=preg_replace("/[^\,0-9a-zA-Z]/","",$phone_login);
+	$phone_login=preg_replace("/[^-_\,0-9a-zA-Z]/","",$phone_login);
 	$phone_pass=preg_replace("/[^-_0-9a-zA-Z]/","",$phone_pass);
 	$VD_campaign = preg_replace("/[^-_0-9a-zA-Z]/","",$VD_campaign);
 	$admin_test = preg_replace("/[^0-9a-zA-Z]/","",$admin_test);
@@ -1047,7 +1048,7 @@ else
 	$VD_pass = preg_replace('/[^-\.\+\/\=_0-9\p{L}]/u','',$VD_pass);
 	$new_pass1=preg_replace("/[^-_0-9\p{L}]/u","",$new_pass1);
 	$new_pass2=preg_replace("/[^-_0-9\p{L}]/u","",$new_pass2);
-	$phone_login=preg_replace("/[^\,0-9\p{L}]/u","",$phone_login);
+	$phone_login=preg_replace("/[^-_\,0-9\p{L}]/u","",$phone_login);
 	$phone_pass=preg_replace("/[^-_0-9\p{L}]/u","",$phone_pass);
 	$VD_campaign = preg_replace("/[^-_0-9\p{L}]/u","",$VD_campaign);
 	$admin_test = preg_replace("/[^0-9\p{L}]/u","",$admin_test);

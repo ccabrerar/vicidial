@@ -7795,12 +7795,13 @@ if ($SSscript_remove_js > 0)
 # 260917-1502 - Small fix for HotKeys admin
 # 261017-1744 - Allow for multiple email addresses in phones and voicemail boxes
 # 261102-0125 - Added users_list and agent_digital_stats_export Non-Agent API functions, Added setWTTimeout timer option, Added webrtc_ping feature
+# 261204-1429 - Do not allow creation of phone 'extension' with dashes in it, it confuses Asterisk in some cases
 #
 
 # make sure you have added a user to the vicidial_users MySQL table with at least user_level 9 to access this page the first time
 
-$admin_version = '2.14-969a';
-$build = '261102-0125';
+$admin_version = '2.14-970a';
+$build = '261204-1429';
 
 $STARTtime = date("U");
 $SQLdate = date("Y-m-d H:i:s");
@@ -12491,6 +12492,8 @@ if ($ADD==21222222222)
 	$source_phone_array=explode("|", $source_phone);
 	$source_extension=(isset($source_phone_array[0]) ? $source_phone_array[0] : "");
 	$source_server_ip=(isset($source_phone_array[1]) ? $source_phone_array[1] : "");
+	$new_extension = preg_replace('/[^_0-9\p{L}]/u','',$new_extension);
+
 	if ($add_copy_disabled > 0)
 		{
 		echo "<br>"._QXZ("You do not have permission to add records on this system")." -system_settings-\n";
@@ -16508,6 +16511,7 @@ if ($ADD==21111111111)
 			$rslt=mysql_to_mysqli($stmt, $link);
 			}
 		##### END ID override optional section #####
+		$extension = preg_replace('/[^_0-9\p{L}]/u','',$extension);
 
 		echo "<FONT FACE=\"ARIAL,HELVETICA\" COLOR=BLACK SIZE=2>";
 		$stmt="SELECT count(*) from phones where extension='$extension' and server_ip='$server_ip';";

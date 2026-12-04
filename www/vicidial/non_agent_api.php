@@ -237,10 +237,11 @@
 # 260925-1400 - Added vdc_agent_api_access requirement to all functions
 # 261021-1827 - PHP 8.5 fix
 # 261101-1200 - Added users_list and agent_digital_stats_export functions, added channel option to agent_stats_export
+# 261204-1428 - Fix for extension variable, and adding phones
 #
 
-$version = '2.14-212';
-$build = '261101-1200';
+$version = '2.14-213';
+$build = '261204-1428';
 $php_script='non_agent_api.php';
 $api_url_log = 0;
 $camp_lead_order_random=1;
@@ -1282,7 +1283,6 @@ if ($non_latin < 1)
 	$custom_three=preg_replace('/[^- \+\.\:\/\@\_0-9a-zA-Z]/','',$custom_three);
 	$custom_four=preg_replace('/[^- \+\.\:\/\@\_0-9a-zA-Z]/','',$custom_four);
 	$custom_five=preg_replace('/[^- \+\.\:\/\@\_0-9a-zA-Z]/','',$custom_five);
-	$extension=preg_replace('/[^-_0-9a-zA-Z]/','',$extension);
 	$source_extension = preg_replace('/[^-_0-9a-zA-Z]/','',$source_extension);
 	$dialplan_number=preg_replace('/[^\*\#0-9a-zA-Z]/','',$dialplan_number);
 	$registration_password=preg_replace('/[^-_0-9a-zA-Z]/','',$registration_password);
@@ -1446,7 +1446,6 @@ else
 	$custom_three=preg_replace('/[^- \+\.\:\/\@\_0-9\p{L}]/u','',$custom_three);
 	$custom_four=preg_replace('/[^- \+\.\:\/\@\_0-9\p{L}]/u','',$custom_four);
 	$custom_five=preg_replace('/[^- \+\.\:\/\@\_0-9\p{L}]/u','',$custom_five);
-	$extension=preg_replace('/[^-_0-9\p{L}]/u','',$extension);
 	$source_extension=preg_replace('/[^-_0-9\p{L}]/u','',$source_extension);
 	$dialplan_number=preg_replace('/[^\*\#0-9\p{L}]/u','',$dialplan_number);
 	$registration_password=preg_replace('/[^-_0-9\p{L}]/u','',$registration_password);
@@ -6135,6 +6134,7 @@ if ($function == 'delete_fpg_phone')
 ################################################################################
 if ($function == 'add_phone')
 	{
+	$extension = preg_replace('/[^_0-9\p{L}]/u','',$extension);
 	if(strlen($source)<2)
 		{
 		$result = 'ERROR';
@@ -6351,6 +6351,7 @@ if ($function == 'copy_phone')
 			}
 		else
 			{
+			$extension = preg_replace('/[^_0-9\p{L}]/u','',$extension);
 			if ( (strlen($extension)<2) or (strlen($dialplan_number)<2) or (strlen($voicemail_id)<1) or (strlen($phone_login)<1) or (strlen($server_ip)<1) or (strlen($phone_full_name)<1) or (strlen($outbound_cid)<1) or (strlen($source_extension)<1) or (strlen($source_server_ip)<1) )
 				{
 				$result = 'ERROR';
