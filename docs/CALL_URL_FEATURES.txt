@@ -1,4 +1,4 @@
-Call URL features(start call url, dispo call url, etc...)	Updated: 2022-05-18
+Call URL features(start call url, dispo call url, etc...)	Updated: 2026-12-07
 
 
 
@@ -117,10 +117,21 @@ status of the call, just use the --A--status--B-- variable.
 CRM Popup Login - If set to Y, the CRM Popup Address is used to open a new 
 window on agent login to this campaign. Default is N.
 
-
 CRM Popup Address - The web address of a CRM login page, it can have variables 
 populated just like the web form address, with the VAR in the front and using 
 --A--user_custom_one--B-- to define variables. 
+
+
+################################################################################
+# TALK SECONDS URL
+################################################################################
+
+Talk Seconds URLs - This feature allows you to define URLs that can be triggered
+by the Agent Screen when the agent is talking to the customer based upon how 
+many seconds they have been talking. If the customer hangs up, then no more Talk
+Seconds URLs will be triggered. The MIN LENGTH field is the trigger time during 
+agent talk time with the customer when each URL is triggered, if it is set to 0 
+for a Talk Seconds URL, then that URL will never trigger.
 
 
 ################################################################################
@@ -174,9 +185,11 @@ preset_number_e, preset_number_f, preset_dtmf_a, preset_dtmf_b, entry_date,
 did_id, did_extension, did_pattern, did_description, closecallid, called_count,
 xfercallid, agent_log_id, entry_list_id, call_id, user_group, list_name,
 did_custom_one, did_custom_two, did_custom_three, did_custom_four, 
-did_custom_five, ig_custom_one, ig_custom_two, ig_custom_three,, ig_custom_four,
-ig_custom_five, camp_custom_one, camp_custom_two, camp_custom_three, 
-camp_custom_four, camp_custom_five
+did_custom_five, ig_custom_one, ig_custom_two, ig_custom_three, ig_custom_four,
+ig_custom_five, ig_custom_six, ig_custom_seven, ig_custom_eight, ig_custom_nine, 
+ig_custom_ten, camp_custom_one, camp_custom_two, camp_custom_three, 
+camp_custom_four, camp_custom_five, camp_custom_six, camp_custom_seven, 
+camp_custom_eight, camp_custom_nine, camp_custom_ten
 
 For most of the functions above, you can also reference custom list fields using
 the standard --A-- and --B-- around the custom field ID
