@@ -64,6 +64,7 @@
 # 230606-0818 - Added remaining vicidial_list fields
 # 260602-1356 - Added var_type option allowing SIP headers, PJSIP headers, and IAXVARs to be set
 # 261206-2034 - Added campaign custom 1-10 variables, Added settings container set-variables option
+# 261207-1051 - Added more optional variables(VLA_user,VLA_ra_user,VLA_extension), better lead identification
 #
 
 $script = 'agi-set_variables.agi';
@@ -242,7 +243,14 @@ if ($CIDlead_id =~ /W\d\d\d\d\d\d\d\d\d\dW$/)
 	}
 else
 	{
-	$CIDlead_id = substr($CIDlead_id, 10, 10);
+	if ($CIDlead_id =~ /^D/)
+		{
+		$CIDlead_id = substr($CIDlead_id, 9, 10);
+		}
+	else
+		{
+		$CIDlead_id = substr($CIDlead_id, 10, 10);
+		}
 	}
 $CIDlead_id = ($CIDlead_id + 0);
 if ( ($CLIlead_id > 0) && ($CIDlead_id < 1) ) {$CIDlead_id = $CLIlead_id;}
@@ -262,6 +270,42 @@ if ($sthArows > 0)
 	@aryA = $sthA->fetchrow_array;
 	$campaign_id =		$aryA[0];
 	$dialed_number = 	$aryA[1];
+	$sthA->finish();
+	}
+else
+	{
+	########## FIND vicidial_auto_calls record by lead_id ##########
+	$stmtA = "SELECT campaign_id,phone_number FROM vicidial_auto_calls where lead_id='$CIDlead_id' order by auto_call_id desc limit 1;";
+	$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
+	$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
+	$sthArows=$sthA->rows;
+	if ($AGILOG) {$agi_string = "$sthArows|$stmtA|";   &agi_output;}
+	if ($sthArows > 0)
+		{
+		@aryA = $sthA->fetchrow_array;
+		$campaign_id =		$aryA[0];
+		$dialed_number = 	$aryA[1];
+		$sthA->finish();
+		}
+	}
+
+$VLA_campaign_id = '';
+$VLA_user = '';
+$VLA_ra_user = '';
+$VLA_extension = '';
+########## FIND vicidial_live_agents record by lead_id, if there is one ##########
+$stmtA = "SELECT campaign_id,user,ra_user,extension FROM vicidial_live_agents where lead_id='$CIDlead_id' order by last_call_time desc limit 1;";
+$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
+$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
+$sthArows=$sthA->rows;
+if ($AGILOG) {$agi_string = "$sthArows|$stmtA|";   &agi_output;}
+if ($sthArows > 0)
+	{
+	@aryA = $sthA->fetchrow_array;
+	$VLA_campaign_id =		$aryA[0];
+	$VLA_user = 			$aryA[1];
+	$VLA_ra_user = 			$aryA[2];
+	$VLA_extension = 		$aryA[3];
 	$sthA->finish();
 	}
 
