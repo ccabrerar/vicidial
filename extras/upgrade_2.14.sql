@@ -3151,3 +3151,29 @@ ALTER TABLE system_settings ADD webrtc_ping_url VARCHAR(255) default '';
 ALTER TABLE system_settings ADD webrtc_ping_auth_token VARCHAR(255) default '';
 
 UPDATE system_settings SET db_schema_version='1748',db_schema_update_date=NOW() where db_schema_version < 1748;
+
+ALTER TABLE vicidial_campaigns ADD custom_six TEXT;
+ALTER TABLE vicidial_campaigns ADD custom_seven TEXT;
+ALTER TABLE vicidial_campaigns ADD custom_eight TEXT;
+ALTER TABLE vicidial_campaigns ADD custom_nine TEXT;
+ALTER TABLE vicidial_campaigns ADD custom_ten TEXT;
+
+ALTER TABLE vicidial_inbound_groups ADD custom_six TEXT;
+ALTER TABLE vicidial_inbound_groups ADD custom_seven TEXT;
+ALTER TABLE vicidial_inbound_groups ADD custom_eight TEXT;
+ALTER TABLE vicidial_inbound_groups ADD custom_nine TEXT;
+ALTER TABLE vicidial_inbound_groups ADD custom_ten TEXT;
+
+UPDATE vicidial_campaigns SET custom_six='' WHERE custom_six IS NULL;
+UPDATE vicidial_campaigns SET custom_seven='' WHERE custom_seven IS NULL;
+UPDATE vicidial_campaigns SET custom_eight='' WHERE custom_eight IS NULL;
+UPDATE vicidial_campaigns SET custom_nine='' WHERE custom_nine IS NULL;
+UPDATE vicidial_campaigns SET custom_ten='' WHERE custom_ten IS NULL;
+
+UPDATE vicidial_inbound_groups SET custom_six='' WHERE custom_six IS NULL;
+UPDATE vicidial_inbound_groups SET custom_seven='' WHERE custom_seven IS NULL;
+UPDATE vicidial_inbound_groups SET custom_eight='' WHERE custom_eight IS NULL;
+UPDATE vicidial_inbound_groups SET custom_nine='' WHERE custom_nine IS NULL;
+UPDATE vicidial_inbound_groups SET custom_ten='' WHERE custom_ten IS NULL;
+
+UPDATE system_settings SET db_schema_version='1749',db_schema_update_date=NOW() where db_schema_version < 1749;

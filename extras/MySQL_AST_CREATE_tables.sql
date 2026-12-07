@@ -1148,7 +1148,12 @@ call_count_limit_restrict VARCHAR(30) default 'DISABLED',
 adaptive_percentmax_percentage TINYINT(2) UNSIGNED default '50',
 hangup_again_link ENUM('DISABLED','ENABLED') default 'ENABLED',
 amd_agent_display ENUM('ENABLED','DISABLED') default 'DISABLED',
-amd_status_map VARCHAR(40) default 'DISABLED'
+amd_status_map VARCHAR(40) default 'DISABLED',
+custom_six TEXT,
+custom_seven TEXT,
+custom_eight TEXT,
+custom_nine TEXT,
+custom_ten TEXT
 ) ENGINE=MyISAM;
 
 CREATE TABLE vicidial_lists (
@@ -1486,7 +1491,12 @@ parallel_rec_fr_filename VARCHAR(50) default '',
 recording_dtmf_muting SMALLINT(3) UNSIGNED default '0',
 stereo_recording_agent ENUM('NEVER','ONDEMAND','ALLCALLS','ALLFORCE','DISABLED') default 'ALLFORCE',
 xfer_talk_minimum ENUM('DISABLED','ENABLED') default 'DISABLED',
-xfer_talk_minimum_sec SMALLINT(5) UNSIGNED default '0'
+xfer_talk_minimum_sec SMALLINT(5) UNSIGNED default '0',
+custom_six TEXT,
+custom_seven TEXT,
+custom_eight TEXT,
+custom_nine TEXT,
+custom_ten TEXT
 ) ENGINE=MyISAM;
 
 CREATE TABLE vicidial_stations (
@@ -5931,4 +5941,4 @@ INSERT INTO `wallboard_reports` VALUES ('AGENTS_AND_QUEUES','Agents and Queues',
 
 UPDATE system_settings set vdc_agent_api_active='1';
 
-UPDATE system_settings SET db_schema_version='1748',db_schema_update_date=NOW(),reload_timestamp=NOW();
+UPDATE system_settings SET db_schema_version='1749',db_schema_update_date=NOW(),reload_timestamp=NOW();

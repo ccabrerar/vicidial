@@ -49,10 +49,11 @@
 # 230518-1046 - Added in-group and campaign custom fields 1-5, for script/webform/dispo-call-url use
 # 260302-1410 - Code updates for PHP8 compatibility
 # 260501-0808 - Fix for regex bug
+# 261205-0838 - Added custom 6-10 for campaigns and in-groups
 #
 
-$version = '2.14-43';
-$build = '260501-0808';
+$version = '2.14-44';
+$build = '261205-0838';
 $php_script = 'vdc_script_display.php';
 
 require_once("dbconnect_mysqli.php");
@@ -410,6 +411,36 @@ if (isset($_GET["ig_custom_four"]))				{$ig_custom_four=$_GET["ig_custom_four"];
 if (isset($_GET["ig_custom_five"]))				{$ig_custom_five=$_GET["ig_custom_five"];}
 	elseif (isset($_POST["ig_custom_five"]))	{$ig_custom_five=$_POST["ig_custom_five"];}
 	else {$ig_custom_five="";}
+if (isset($_GET["camp_custom_six"]))			{$camp_custom_six=$_GET["camp_custom_six"];}
+	elseif (isset($_POST["camp_custom_six"]))	{$camp_custom_six=$_POST["camp_custom_six"];}
+	else {$camp_custom_six="";}
+if (isset($_GET["camp_custom_seven"]))			{$camp_custom_seven=$_GET["camp_custom_seven"];}
+	elseif (isset($_POST["camp_custom_seven"]))	{$camp_custom_seven=$_POST["camp_custom_seven"];}
+	else {$camp_custom_seven="";}
+if (isset($_GET["camp_custom_eight"]))			{$camp_custom_eight=$_GET["camp_custom_eight"];}
+	elseif (isset($_POST["camp_custom_eight"]))	{$camp_custom_eight=$_POST["camp_custom_eight"];}
+	else {$camp_custom_eight="";}
+if (isset($_GET["camp_custom_nine"]))			{$camp_custom_nine=$_GET["camp_custom_nine"];}
+	elseif (isset($_POST["camp_custom_nine"]))	{$camp_custom_nine=$_POST["camp_custom_nine"];}
+	else {$camp_custom_nine="";}
+if (isset($_GET["camp_custom_ten"]))			{$camp_custom_ten=$_GET["camp_custom_ten"];}
+	elseif (isset($_POST["camp_custom_ten"]))	{$camp_custom_ten=$_POST["camp_custom_ten"];}
+	else {$camp_custom_ten="";}
+if (isset($_GET["ig_custom_six"]))				{$ig_custom_six=$_GET["ig_custom_six"];}
+	elseif (isset($_POST["ig_custom_six"]))		{$ig_custom_six=$_POST["ig_custom_six"];}
+	else {$ig_custom_six="";}
+if (isset($_GET["ig_custom_seven"]))				{$ig_custom_seven=$_GET["ig_custom_seven"];}
+	elseif (isset($_POST["ig_custom_seven"]))		{$ig_custom_seven=$_POST["ig_custom_seven"];}
+	else {$ig_custom_seven="";}
+if (isset($_GET["ig_custom_eight"]))			{$ig_custom_eight=$_GET["ig_custom_eight"];}
+	elseif (isset($_POST["ig_custom_eight"]))	{$ig_custom_eight=$_POST["ig_custom_eight"];}
+	else {$ig_custom_eight="";}
+if (isset($_GET["ig_custom_nine"]))				{$ig_custom_nine=$_GET["ig_custom_nine"];}
+	elseif (isset($_POST["ig_custom_nine"]))	{$ig_custom_nine=$_POST["ig_custom_nine"];}
+	else {$ig_custom_nine="";}
+if (isset($_GET["ig_custom_ten"]))				{$ig_custom_ten=$_GET["ig_custom_ten"];}
+	elseif (isset($_POST["ig_custom_ten"]))	{$ig_custom_ten=$_POST["ig_custom_ten"];}
+	else {$ig_custom_ten="";}
 
 # if options file exists, use the override values for the above variables
 #   see the options-example.php file for more information
@@ -631,6 +662,16 @@ if ($non_latin < 1)
 	$ig_custom_three = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_three);
 	$ig_custom_four = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_four);
 	$ig_custom_five  = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_five );
+	$camp_custom_six = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_six);
+	$camp_custom_seven = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_seven);
+	$camp_custom_eight = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_eight);
+	$camp_custom_nine = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_nine);
+	$camp_custom_ten  = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_ten );
+	$ig_custom_six = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_six);
+	$ig_custom_seven = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_seven);
+	$ig_custom_eight = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_eight);
+	$ig_custom_nine = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_nine);
+	$ig_custom_ten  = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_ten );
 	$inOUT=preg_replace("/[^-_0-9a-zA-Z]/","",$inOUT);
 	$script_span=preg_replace("/[^-_0-9a-zA-Z]/","",$script_span);
 	$uniqueid = preg_replace('/[^-_\.0-9a-zA-Z]/','',$uniqueid);
@@ -679,6 +720,16 @@ else
 	$ig_custom_three = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_three);
 	$ig_custom_four = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_four);
 	$ig_custom_five  = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_five );
+	$camp_custom_six = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_six);
+	$camp_custom_seven = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_seven);
+	$camp_custom_eight = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_eight);
+	$camp_custom_nine = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_nine);
+	$camp_custom_ten  = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_ten );
+	$ig_custom_six = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_six);
+	$ig_custom_seven = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_seven);
+	$ig_custom_eight = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_eight);
+	$ig_custom_nine = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_nine);
+	$ig_custom_ten  = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_ten );
 	$inOUT=preg_replace("/[^-_0-9\p{L}]/u","",$inOUT);
 	$script_span=preg_replace("/[^-_0-9\p{L}]/u","",$script_span);
 	$uniqueid = preg_replace('/[^-_\.0-9\p{L}]/u','',$uniqueid);
@@ -852,6 +903,11 @@ if (preg_match("/iframe\ssrc/i",$script_text))
 		$camp_custom_three = urlencode(trim($camp_custom_three));
 		$camp_custom_four = urlencode(trim($camp_custom_four));
 		$camp_custom_five = urlencode(trim($camp_custom_five));
+		$camp_custom_six = urlencode(trim($camp_custom_six));
+		$camp_custom_seven = urlencode(trim($camp_custom_seven));
+		$camp_custom_eight = urlencode(trim($camp_custom_eight));
+		$camp_custom_nine = urlencode(trim($camp_custom_nine));
+		$camp_custom_ten = urlencode(trim($camp_custom_ten));
 		$preset_number_a = urlencode(trim($preset_number_a));
 		$preset_number_b = urlencode(trim($preset_number_b));
 		$preset_number_c = urlencode(trim($preset_number_c));
@@ -877,6 +933,11 @@ if (preg_match("/iframe\ssrc/i",$script_text))
 		$ig_custom_three = urlencode(trim($ig_custom_three));
 		$ig_custom_four = urlencode(trim($ig_custom_four));
 		$ig_custom_five = urlencode(trim($ig_custom_five));
+		$ig_custom_six = urlencode(trim($ig_custom_six));
+		$ig_custom_seven = urlencode(trim($ig_custom_seven));
+		$ig_custom_eight = urlencode(trim($ig_custom_eight));
+		$ig_custom_nine = urlencode(trim($ig_custom_nine));
+		$ig_custom_ten = urlencode(trim($ig_custom_ten));
 		$web_vars = urlencode(trim($web_vars));
 		}
 	else
@@ -950,6 +1011,11 @@ if (preg_match("/iframe\ssrc/i",$script_text))
 		$camp_custom_three = preg_replace('/\s/i','+',$camp_custom_three);
 		$camp_custom_four = preg_replace('/\s/i','+',$camp_custom_four);
 		$camp_custom_five = preg_replace('/\s/i','+',$camp_custom_five);
+		$camp_custom_six = preg_replace('/\s/i','+',$camp_custom_six);
+		$camp_custom_seven = preg_replace('/\s/i','+',$camp_custom_seven);
+		$camp_custom_eight = preg_replace('/\s/i','+',$camp_custom_eight);
+		$camp_custom_nine = preg_replace('/\s/i','+',$camp_custom_nine);
+		$camp_custom_ten = preg_replace('/\s/i','+',$camp_custom_ten);
 		$preset_number_a = preg_replace('/\s/i','+',$preset_number_a);
 		$preset_number_b = preg_replace('/\s/i','+',$preset_number_b);
 		$preset_number_c = preg_replace('/\s/i','+',$preset_number_c);
@@ -975,6 +1041,11 @@ if (preg_match("/iframe\ssrc/i",$script_text))
 		$ig_custom_three = preg_replace('/\s/i','+',$ig_custom_three);
 		$ig_custom_four = preg_replace('/\s/i','+',$ig_custom_four);
 		$ig_custom_five = preg_replace('/\s/i','+',$ig_custom_five);
+		$ig_custom_six = preg_replace('/\s/i','+',$ig_custom_six);
+		$ig_custom_seven = preg_replace('/\s/i','+',$ig_custom_seven);
+		$ig_custom_eight = preg_replace('/\s/i','+',$ig_custom_eight);
+		$ig_custom_nine = preg_replace('/\s/i','+',$ig_custom_nine);
+		$ig_custom_ten = preg_replace('/\s/i','+',$ig_custom_ten);
 		$web_vars = preg_replace('/\s/i','+',$web_vars);
 		}
 	}
@@ -1051,6 +1122,11 @@ $script_text = preg_replace('/--A--camp_custom_two--B--/i',"$camp_custom_two",$s
 $script_text = preg_replace('/--A--camp_custom_three--B--/i',"$camp_custom_three",$script_text);
 $script_text = preg_replace('/--A--camp_custom_four--B--/i',"$camp_custom_four",$script_text);
 $script_text = preg_replace('/--A--camp_custom_five--B--/i',"$camp_custom_five",$script_text);
+$script_text = preg_replace('/--A--camp_custom_six--B--/i',"$camp_custom_six",$script_text);
+$script_text = preg_replace('/--A--camp_custom_seven--B--/i',"$camp_custom_seven",$script_text);
+$script_text = preg_replace('/--A--camp_custom_eight--B--/i',"$camp_custom_eight",$script_text);
+$script_text = preg_replace('/--A--camp_custom_nine--B--/i',"$camp_custom_nine",$script_text);
+$script_text = preg_replace('/--A--camp_custom_ten--B--/i',"$camp_custom_ten",$script_text);
 $script_text = preg_replace('/--A--preset_number_a--B--/i',"$preset_number_a",$script_text);
 $script_text = preg_replace('/--A--preset_number_b--B--/i',"$preset_number_b",$script_text);
 $script_text = preg_replace('/--A--preset_number_c--B--/i',"$preset_number_c",$script_text);
@@ -1082,6 +1158,11 @@ $script_text = preg_replace('/--A--ig_custom_two--B--/i',"$ig_custom_two",$scrip
 $script_text = preg_replace('/--A--ig_custom_three--B--/i',"$ig_custom_three",$script_text);
 $script_text = preg_replace('/--A--ig_custom_four--B--/i',"$ig_custom_four",$script_text);
 $script_text = preg_replace('/--A--ig_custom_five--B--/i',"$ig_custom_five",$script_text);
+$script_text = preg_replace('/--A--ig_custom_six--B--/i',"$ig_custom_six",$script_text);
+$script_text = preg_replace('/--A--ig_custom_seven--B--/i',"$ig_custom_seven",$script_text);
+$script_text = preg_replace('/--A--ig_custom_eight--B--/i',"$ig_custom_eight",$script_text);
+$script_text = preg_replace('/--A--ig_custom_nine--B--/i',"$ig_custom_nine",$script_text);
+$script_text = preg_replace('/--A--ig_custom_ten--B--/i',"$ig_custom_ten",$script_text);
 $script_text = preg_replace('/--A--LOGINvarONE--B--/i',"$LOGINvarONE",$script_text);
 $script_text = preg_replace('/--A--LOGINvarTWO--B--/i',"$LOGINvarTWO",$script_text);
 $script_text = preg_replace('/--A--LOGINvarTHREE--B--/i',"$LOGINvarTHREE",$script_text);

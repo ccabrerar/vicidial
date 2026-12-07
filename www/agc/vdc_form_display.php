@@ -56,10 +56,11 @@
 # 210825-0902 - Fix for XSS security issue
 # 230518-1053 - Added in-group and campaign custom fields 1-5, for script/webform/dispo-call-url use
 # 260302-1413 - Code updates for PHP8 compatibility
+# 261205-0810 - Added custom 6-10 for campaigns and in-groups
 #
 
-$version = '2.14-46';
-$build = '260302-1413';
+$version = '2.14-47';
+$build = '261205-0810';
 $php_script = 'vdc_form_display.php';
 
 require_once("dbconnect_mysqli.php");
@@ -208,6 +209,21 @@ if (isset($_GET["camp_custom_four"]))	{$camp_custom_four=$_GET["camp_custom_four
 if (isset($_GET["camp_custom_five"]))	{$camp_custom_five=$_GET["camp_custom_five"];}
 	elseif (isset($_POST["camp_custom_five"]))	{$camp_custom_five=$_POST["camp_custom_five"];}
 	else {$camp_custom_five="";}
+if (isset($_GET["camp_custom_six"]))	{$camp_custom_six=$_GET["camp_custom_six"];}
+	elseif (isset($_POST["camp_custom_six"]))	{$camp_custom_six=$_POST["camp_custom_six"];}
+	else {$camp_custom_six="";}
+if (isset($_GET["camp_custom_seven"]))	{$camp_custom_seven=$_GET["camp_custom_seven"];}
+	elseif (isset($_POST["camp_custom_seven"]))	{$camp_custom_seven=$_POST["camp_custom_seven"];}
+	else {$camp_custom_seven="";}
+if (isset($_GET["camp_custom_eight"]))	{$camp_custom_eight=$_GET["camp_custom_eight"];}
+	elseif (isset($_POST["camp_custom_eight"]))	{$camp_custom_eight=$_POST["camp_custom_eight"];}
+	else {$camp_custom_eight="";}
+if (isset($_GET["camp_custom_nine"]))	{$camp_custom_nine=$_GET["camp_custom_nine"];}
+	elseif (isset($_POST["camp_custom_nine"]))	{$camp_custom_nine=$_POST["camp_custom_nine"];}
+	else {$camp_custom_nine="";}
+if (isset($_GET["camp_custom_ten"]))	{$camp_custom_ten=$_GET["camp_custom_ten"];}
+	elseif (isset($_POST["camp_custom_ten"]))	{$camp_custom_ten=$_POST["camp_custom_ten"];}
+	else {$camp_custom_ten="";}
 if (isset($_GET["preset_number_a"]))	{$preset_number_a=$_GET["preset_number_a"];}
 	elseif (isset($_POST["preset_number_a"]))	{$preset_number_a=$_POST["preset_number_a"];}
 	else {$preset_number_a="";}
@@ -303,6 +319,21 @@ if (isset($_GET["ig_custom_four"]))			{$ig_custom_four=$_GET["ig_custom_four"];}
 if (isset($_GET["ig_custom_five"]))			{$ig_custom_five=$_GET["ig_custom_five"];}
 	elseif (isset($_POST["ig_custom_five"]))	{$ig_custom_five=$_POST["ig_custom_five"];}
 	else {$ig_custom_five="";}
+if (isset($_GET["ig_custom_six"]))				{$ig_custom_six=$_GET["ig_custom_six"];}
+	elseif (isset($_POST["ig_custom_six"]))	{$ig_custom_six=$_POST["ig_custom_six"];}
+	else {$ig_custom_six="";}
+if (isset($_GET["ig_custom_seven"]))				{$ig_custom_seven=$_GET["ig_custom_seven"];}
+	elseif (isset($_POST["ig_custom_seven"]))	{$ig_custom_seven=$_POST["ig_custom_seven"];}
+	else {$ig_custom_seven="";}
+if (isset($_GET["ig_custom_eight"]))			{$ig_custom_eight=$_GET["ig_custom_eight"];}
+	elseif (isset($_POST["ig_custom_eight"]))	{$ig_custom_eight=$_POST["ig_custom_eight"];}
+	else {$ig_custom_eight="";}
+if (isset($_GET["ig_custom_nine"]))			{$ig_custom_nine=$_GET["ig_custom_nine"];}
+	elseif (isset($_POST["ig_custom_nine"]))	{$ig_custom_nine=$_POST["ig_custom_nine"];}
+	else {$ig_custom_nine="";}
+if (isset($_GET["ig_custom_ten"]))			{$ig_custom_ten=$_GET["ig_custom_ten"];}
+	elseif (isset($_POST["ig_custom_ten"]))	{$ig_custom_ten=$_POST["ig_custom_ten"];}
+	else {$ig_custom_ten="";}
 if (isset($_GET["hide_gender"]))			{$hide_gender=$_GET["hide_gender"];}
 	elseif (isset($_POST["hide_gender"]))	{$hide_gender=$_POST["hide_gender"];}
 	else {$hide_gender=0;}
@@ -531,6 +562,16 @@ if ($non_latin < 1)
 	$ig_custom_three = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_three);
 	$ig_custom_four = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_four);
 	$ig_custom_five  = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_five );
+	$camp_custom_six = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_six);
+	$camp_custom_seven = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_seven);
+	$camp_custom_eight = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_eight);
+	$camp_custom_nine = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_nine);
+	$camp_custom_ten  = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_ten );
+	$ig_custom_six = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_six);
+	$ig_custom_seven = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_seven);
+	$ig_custom_eight = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_eight);
+	$ig_custom_nine = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_nine);
+	$ig_custom_ten  = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$ig_custom_ten );
 	$admin_submit = preg_replace('/[^-_0-9a-zA-Z]/','',$admin_submit);
 	$bcrypt = preg_replace('/[^-_0-9a-zA-Z]/','',$bcrypt);
 	$button_action = preg_replace('/[^-_0-9a-zA-Z]/','',$button_action);
@@ -573,6 +614,16 @@ else
 	$ig_custom_three = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_three);
 	$ig_custom_four = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_four);
 	$ig_custom_five  = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_five );
+	$camp_custom_six = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_six);
+	$camp_custom_seven = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_seven);
+	$camp_custom_eight = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_eight);
+	$camp_custom_nine = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_nine);
+	$camp_custom_ten  = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_ten );
+	$ig_custom_six = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_six);
+	$ig_custom_seven = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_seven);
+	$ig_custom_eight = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_eight);
+	$ig_custom_nine = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_nine);
+	$ig_custom_ten  = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$ig_custom_ten );
 	$admin_submit = preg_replace('/[^-_0-9\p{L}]/u','',$admin_submit);
 	$bcrypt = preg_replace('/[^-_0-9\p{L}]/u','',$bcrypt);
 	$button_action = preg_replace('/[^-_0-9\p{L}]/u','',$button_action);
@@ -1037,7 +1088,7 @@ if ($SUBMIT_only < 1)
 	echo "			}\n";
 	echo "		}\n";
 
-	$only_field_query = "DB=$DB&SIPexten=$SIPexten&SQLdate=$SQLdate&admin_submit=$admin_submit&agent_email=$agent_email&agent_log_id=$agent_log_id&bcrypt=$bcrypt&bgcolor=$bgcolor&button_action=$button_action&call_id=$call_id&called_count=$called_count&camp_script=$camp_script&campaign=$campaign&channel_group=$channel_group&closecallid=$closecallid&closer=$closer&customer_server_ip=$customer_server_ip&customer_zap_channel=$customer_zap_channel&dialed_label=$dialed_label&dialed_number=$dialed_number&did_custom_five=$did_custom_five&did_custom_four=$did_custom_four&did_custom_one=$did_custom_one&did_custom_three=$did_custom_three&did_custom_two=$did_custom_two&ig_custom_five=$ig_custom_five&ig_custom_four=$ig_custom_four&ig_custom_one=$ig_custom_one&ig_custom_three=$ig_custom_three&ig_custom_two=$ig_custom_two&did_description=$did_description&did_extension=$did_extension&did_id=$did_id&did_pattern=$did_pattern&epoch=$epoch&fronter=$fronter&fullname=$fullname&group=$group&hide_gender=$hide_gender&in_script=$in_script&lead_id=$lead_id&list_description=$list_description&list_id=$list_id&list_name=$list_name&new_list_id=$new_list_id&original_phone_login=$original_phone_login&parked_by=$parked_by&pass=$pass&phone=$phone&phone_login=$phone_login&phone_pass=$phone_pass&preset_dtmf_a=$preset_dtmf_a&preset_dtmf_b=$preset_dtmf_b&preset_number_a=$preset_number_a&preset_number_b=$preset_number_b&preset_number_c=$preset_number_c&preset_number_d=$preset_number_d&preset_number_e=$preset_number_e&preset_number_f=$preset_number_f&recording_filename=$recording_filename&recording_id=$recording_id&script_height=$script_height&script_width=$script_width&server_ip=$server_ip&server_ip=$server_ip&session_id=$session_id&session_id=$session_id&submit_button=$submit_button&uniqueid=$uniqueid&user=$user&user_custom_five=$user_custom_five&user_custom_four=$user_custom_four&user_custom_one=$user_custom_one&user_custom_three=$user_custom_three&user_custom_two=$user_custom_two&camp_custom_five=$camp_custom_five&camp_custom_four=$camp_custom_four&camp_custom_one=$camp_custom_one&camp_custom_three=$camp_custom_three&camp_custom_two=$camp_custom_two&user_group=$user_group&xfercallid=$xfercallid&web_vars=$web_vars&orig_URL=$orig_URL";
+	$only_field_query = "DB=$DB&SIPexten=$SIPexten&SQLdate=$SQLdate&admin_submit=$admin_submit&agent_email=$agent_email&agent_log_id=$agent_log_id&bcrypt=$bcrypt&bgcolor=$bgcolor&button_action=$button_action&call_id=$call_id&called_count=$called_count&camp_script=$camp_script&campaign=$campaign&channel_group=$channel_group&closecallid=$closecallid&closer=$closer&customer_server_ip=$customer_server_ip&customer_zap_channel=$customer_zap_channel&dialed_label=$dialed_label&dialed_number=$dialed_number&did_custom_five=$did_custom_five&did_custom_four=$did_custom_four&did_custom_one=$did_custom_one&did_custom_three=$did_custom_three&did_custom_two=$did_custom_two&ig_custom_five=$ig_custom_five&ig_custom_four=$ig_custom_four&ig_custom_one=$ig_custom_one&ig_custom_three=$ig_custom_three&ig_custom_two=$ig_custom_two&ig_custom_ten=$ig_custom_ten&ig_custom_nine=$ig_custom_nine&ig_custom_six=$ig_custom_six&ig_custom_eight=$ig_custom_eight&ig_custom_seven=$ig_custom_seven&did_description=$did_description&did_extension=$did_extension&did_id=$did_id&did_pattern=$did_pattern&epoch=$epoch&fronter=$fronter&fullname=$fullname&group=$group&hide_gender=$hide_gender&in_script=$in_script&lead_id=$lead_id&list_description=$list_description&list_id=$list_id&list_name=$list_name&new_list_id=$new_list_id&original_phone_login=$original_phone_login&parked_by=$parked_by&pass=$pass&phone=$phone&phone_login=$phone_login&phone_pass=$phone_pass&preset_dtmf_a=$preset_dtmf_a&preset_dtmf_b=$preset_dtmf_b&preset_number_a=$preset_number_a&preset_number_b=$preset_number_b&preset_number_c=$preset_number_c&preset_number_d=$preset_number_d&preset_number_e=$preset_number_e&preset_number_f=$preset_number_f&recording_filename=$recording_filename&recording_id=$recording_id&script_height=$script_height&script_width=$script_width&server_ip=$server_ip&server_ip=$server_ip&session_id=$session_id&session_id=$session_id&submit_button=$submit_button&uniqueid=$uniqueid&user=$user&user_custom_five=$user_custom_five&user_custom_four=$user_custom_four&user_custom_one=$user_custom_one&user_custom_three=$user_custom_three&user_custom_two=$user_custom_two&camp_custom_five=$camp_custom_five&camp_custom_four=$camp_custom_four&camp_custom_one=$camp_custom_one&camp_custom_three=$camp_custom_three&camp_custom_two=$camp_custom_two&camp_custom_ten=$camp_custom_ten&camp_custom_nine=$camp_custom_nine&camp_custom_six=$camp_custom_six&camp_custom_eight=$camp_custom_eight&camp_custom_seven=$camp_custom_seven&user_group=$user_group&xfercallid=$xfercallid&web_vars=$web_vars&orig_URL=$orig_URL";
 	?>
 
 // ################################################################################

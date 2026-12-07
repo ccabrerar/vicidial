@@ -53,6 +53,7 @@
 # 230420-1620 - Added email_display_name as a container option for the email sender
 # 230518-1035 - Added in-group and campaign custom fields 1-5, for script/webform/dispo-call-url use
 # 260302-1214 - Code updates for PHP8 compatibility
+# 261205-0749 - Added custom 6-10 for campaigns and in-groups
 #
 
 $api_script = 'send_email';
@@ -196,6 +197,21 @@ if (isset($_GET["camp_custom_four"]))			{$camp_custom_four=$_GET["camp_custom_fo
 if (isset($_GET["camp_custom_five"]))			{$camp_custom_five=$_GET["camp_custom_five"];}
 	elseif (isset($_POST["camp_custom_five"]))	{$camp_custom_five=$_POST["camp_custom_five"];}
 	else {$camp_custom_five="";}
+if (isset($_GET["camp_custom_six"]))			{$camp_custom_six=$_GET["camp_custom_six"];}
+	elseif (isset($_POST["camp_custom_six"]))	{$camp_custom_six=$_POST["camp_custom_six"];}
+	else {$camp_custom_six="";}
+if (isset($_GET["camp_custom_seven"]))			{$camp_custom_seven=$_GET["camp_custom_seven"];}
+	elseif (isset($_POST["camp_custom_seven"]))	{$camp_custom_seven=$_POST["camp_custom_seven"];}
+	else {$camp_custom_seven="";}
+if (isset($_GET["camp_custom_eight"]))			{$camp_custom_eight=$_GET["camp_custom_eight"];}
+	elseif (isset($_POST["camp_custom_eight"]))	{$camp_custom_eight=$_POST["camp_custom_eight"];}
+	else {$camp_custom_eight="";}
+if (isset($_GET["camp_custom_nine"]))			{$camp_custom_nine=$_GET["camp_custom_nine"];}
+	elseif (isset($_POST["camp_custom_nine"]))	{$camp_custom_nine=$_POST["camp_custom_nine"];}
+	else {$camp_custom_nine="";}
+if (isset($_GET["camp_custom_ten"]))			{$camp_custom_ten=$_GET["camp_custom_ten"];}
+	elseif (isset($_POST["camp_custom_ten"]))	{$camp_custom_ten=$_POST["camp_custom_ten"];}
+	else {$camp_custom_ten="";}
 
 #$DB = '1';	# DEBUG override
 $US = '_';
@@ -334,6 +350,11 @@ if ($non_latin < 1)
 	$camp_custom_three = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_three);
 	$camp_custom_four = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_four);
 	$camp_custom_five  = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_five );
+	$camp_custom_six = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_six);
+	$camp_custom_seven = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_seven);
+	$camp_custom_eight = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_eight);
+	$camp_custom_nine = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_nine);
+	$camp_custom_ten  = preg_replace('/[^- \.\:\/\@\_0-9a-zA-Z]/','-',$camp_custom_ten );
 	$call_id = preg_replace('/[^-_0-9a-zA-Z]/', '', $call_id);
 	$lead_id = preg_replace('/[^_0-9a-zA-Z]/', '', $lead_id);
 	$stage = preg_replace('/[^-_0-9a-zA-Z]/', '', $stage);
@@ -355,6 +376,11 @@ else
 	$camp_custom_three = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_three);
 	$camp_custom_four = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_four);
 	$camp_custom_five  = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_five );
+	$camp_custom_six = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_six);
+	$camp_custom_seven = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_seven);
+	$camp_custom_eight = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_eight);
+	$camp_custom_nine = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_nine);
+	$camp_custom_ten  = preg_replace('/[^- \.\:\/\@\_0-9\p{L}]/u','-',$camp_custom_ten );
 	$call_id = preg_replace('/[^-_0-9\p{L}]/u', '', $call_id);
 	$lead_id = preg_replace('/[^_0-9\p{L}]/u', '', $lead_id);
 	$stage = preg_replace('/[^-_0-9\p{L}]/u', '', $stage);
@@ -700,6 +726,11 @@ if ($match_found > 0)
 							$camp_custom_three='';
 							$camp_custom_four='';
 							$camp_custom_five='';
+							$camp_custom_six='';
+							$camp_custom_seven='';
+							$camp_custom_eight='';
+							$camp_custom_nine='';
+							$camp_custom_ten='';
 
 							$stmt = "SELECT campaign_id from vicidial_log where uniqueid='$uniqueid' order by call_date desc limit 1;";
 							if ($DB) {echo "$stmt\n";}
@@ -726,7 +757,7 @@ if ($match_found > 0)
 								}
 							if (strlen($campaign) > 0)
 								{
-								$stmt = "SELECT custom_one,custom_two,custom_three,custom_four,custom_five from vicidial_campaigns where campaign_id='$campaign' limit 1;";
+								$stmt = "SELECT custom_one,custom_two,custom_three,custom_four,custom_five,custom_six,custom_seven,custom_eight,custom_nine,custom_ten from vicidial_campaigns where campaign_id='$campaign' limit 1;";
 								if ($DB) {echo "$stmt\n";}
 								$rslt=mysql_to_mysqli($stmt, $link);
 									if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'60018',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -739,6 +770,11 @@ if ($match_found > 0)
 									$camp_custom_three=		$row[2];
 									$camp_custom_four=		$row[3];
 									$camp_custom_five=		$row[4];
+									$camp_custom_six =		$row[5];
+									$camp_custom_seven=		$row[6];
+									$camp_custom_eight=		$row[7];
+									$camp_custom_nine=		$row[8];
+									$camp_custom_ten=		$row[9];
 									}
 								}
 							}
@@ -748,6 +784,11 @@ if ($match_found > 0)
 						$ig_custom_three='';
 						$ig_custom_four='';
 						$ig_custom_five='';
+						$ig_custom_six='';
+						$ig_custom_seven='';
+						$ig_custom_eight='';
+						$ig_custom_nine='';
+						$ig_custom_ten='';
 						$temp_group_id='';
 						if ( (preg_match('/--A--ig_custom_|--A--group_id/i',$email_subject)) or (preg_match('/--A--ig_custom_|--A--group_id/i',$email_body)) or (preg_match('/--A--ig_custom_/i',$email_from)) or (preg_match('/--A--ig_custom_/i',$email_to)) or (preg_match('/--A--ig_custom_/i',$email_display_name)) )
 							{
@@ -761,7 +802,7 @@ if ($match_found > 0)
 								$row=mysqli_fetch_row($rslt);
 								$temp_group_id	=			$row[0];
 
-								$stmt = "SELECT custom_one,custom_two,custom_three,custom_four,custom_five from vicidial_inbound_groups where group_id='$temp_group_id' limit 1;";
+								$stmt = "SELECT custom_one,custom_two,custom_three,custom_four,custom_five,custom_six,custom_seven,custom_eight,custom_nine,custom_ten from vicidial_inbound_groups where group_id='$temp_group_id' limit 1;";
 								if ($DB) {echo "$stmt\n";}
 								$rslt=mysql_to_mysqli($stmt, $link);
 									if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'60020',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -774,6 +815,11 @@ if ($match_found > 0)
 									$ig_custom_three=		$row[2];
 									$ig_custom_four=		$row[3];
 									$ig_custom_five=		$row[4];
+									$ig_custom_six =		$row[5];
+									$ig_custom_seven=		$row[6];
+									$ig_custom_eight=		$row[7];
+									$ig_custom_nine=		$row[8];
+									$ig_custom_ten=			$row[9];
 									}
 								}
 							}
@@ -921,6 +967,16 @@ if ($match_found > 0)
 						$email_subject = preg_replace('/--A--dialed_label--B--/i',"$dialed_label",$email_subject);
 						$email_subject = preg_replace('/--A--campaign--B--/i',"$campaign",$email_subject);
 						$email_subject = preg_replace('/--A--group_id--B--/i',"$temp_group_id",$email_subject);
+						$email_subject = preg_replace('/--A--camp_custom_six--B--/i',"$camp_custom_six",$email_subject);
+						$email_subject = preg_replace('/--A--camp_custom_seven--B--/i',"$camp_custom_seven",$email_subject);
+						$email_subject = preg_replace('/--A--camp_custom_eight--B--/i',"$camp_custom_eight",$email_subject);
+						$email_subject = preg_replace('/--A--camp_custom_nine--B--/i',"$camp_custom_nine",$email_subject);
+						$email_subject = preg_replace('/--A--camp_custom_ten--B--/i',"$camp_custom_ten",$email_subject);
+						$email_subject = preg_replace('/--A--ig_custom_six--B--/i',"$ig_custom_six",$email_subject);
+						$email_subject = preg_replace('/--A--ig_custom_seven--B--/i',"$ig_custom_seven",$email_subject);
+						$email_subject = preg_replace('/--A--ig_custom_eight--B--/i',"$ig_custom_eight",$email_subject);
+						$email_subject = preg_replace('/--A--ig_custom_nine--B--/i',"$ig_custom_nine",$email_subject);
+						$email_subject = preg_replace('/--A--ig_custom_ten--B--/i',"$ig_custom_ten",$email_subject);
 
 						# not currently active
 						# Commented out starting with PHP8 due to warnings
@@ -1033,6 +1089,16 @@ if ($match_found > 0)
 						$email_body = preg_replace('/--A--dialed_label--B--/i',"$dialed_label",$email_body);
 						$email_body = preg_replace('/--A--campaign--B--/i',"$campaign",$email_body);
 						$email_body = preg_replace('/--A--group_id--B--/i',"$temp_group_id",$email_body);
+						$email_body = preg_replace('/--A--camp_custom_six--B--/i',"$camp_custom_six",$email_body);
+						$email_body = preg_replace('/--A--camp_custom_seven--B--/i',"$camp_custom_seven",$email_body);
+						$email_body = preg_replace('/--A--camp_custom_eight--B--/i',"$camp_custom_eight",$email_body);
+						$email_body = preg_replace('/--A--camp_custom_nine--B--/i',"$camp_custom_nine",$email_body);
+						$email_body = preg_replace('/--A--camp_custom_ten--B--/i',"$camp_custom_ten",$email_body);
+						$email_body = preg_replace('/--A--ig_custom_six--B--/i',"$ig_custom_six",$email_body);
+						$email_body = preg_replace('/--A--ig_custom_seven--B--/i',"$ig_custom_seven",$email_body);
+						$email_body = preg_replace('/--A--ig_custom_eight--B--/i',"$ig_custom_eight",$email_body);
+						$email_body = preg_replace('/--A--ig_custom_nine--B--/i',"$ig_custom_nine",$email_body);
+						$email_body = preg_replace('/--A--ig_custom_ten--B--/i',"$ig_custom_ten",$email_body);
 						$email_body = urldecode($email_body);
 						}
 
@@ -1053,6 +1119,16 @@ if ($match_found > 0)
 						$email_to = preg_replace('/--A--ig_custom_three--B--/i',"$ig_custom_three",$email_to);
 						$email_to = preg_replace('/--A--ig_custom_four--B--/i',"$ig_custom_four",$email_to);
 						$email_to = preg_replace('/--A--ig_custom_five--B--/i',"$ig_custom_five",$email_to);
+						$email_to = preg_replace('/--A--camp_custom_six--B--/i',"$camp_custom_six",$email_to);
+						$email_to = preg_replace('/--A--camp_custom_seven--B--/i',"$camp_custom_seven",$email_to);
+						$email_to = preg_replace('/--A--camp_custom_eight--B--/i',"$camp_custom_eight",$email_to);
+						$email_to = preg_replace('/--A--camp_custom_nine--B--/i',"$camp_custom_nine",$email_to);
+						$email_to = preg_replace('/--A--camp_custom_ten--B--/i',"$camp_custom_ten",$email_to);
+						$email_to = preg_replace('/--A--ig_custom_six--B--/i',"$ig_custom_six",$email_to);
+						$email_to = preg_replace('/--A--ig_custom_seven--B--/i',"$ig_custom_seven",$email_to);
+						$email_to = preg_replace('/--A--ig_custom_eight--B--/i',"$ig_custom_eight",$email_to);
+						$email_to = preg_replace('/--A--ig_custom_nine--B--/i',"$ig_custom_nine",$email_to);
+						$email_to = preg_replace('/--A--ig_custom_ten--B--/i',"$ig_custom_ten",$email_to);
 						$email_to = urldecode($email_to);
 						}
 
@@ -1073,6 +1149,16 @@ if ($match_found > 0)
 						$email_from = preg_replace('/--A--ig_custom_three--B--/i',"$ig_custom_three",$email_from);
 						$email_from = preg_replace('/--A--ig_custom_four--B--/i',"$ig_custom_four",$email_from);
 						$email_from = preg_replace('/--A--ig_custom_five--B--/i',"$ig_custom_five",$email_from);
+						$email_from = preg_replace('/--A--camp_custom_six--B--/i',"$camp_custom_six",$email_from);
+						$email_from = preg_replace('/--A--camp_custom_seven--B--/i',"$camp_custom_seven",$email_from);
+						$email_from = preg_replace('/--A--camp_custom_eight--B--/i',"$camp_custom_eight",$email_from);
+						$email_from = preg_replace('/--A--camp_custom_nine--B--/i',"$camp_custom_nine",$email_from);
+						$email_from = preg_replace('/--A--camp_custom_ten--B--/i',"$camp_custom_ten",$email_from);
+						$email_from = preg_replace('/--A--ig_custom_six--B--/i',"$ig_custom_six",$email_from);
+						$email_from = preg_replace('/--A--ig_custom_seven--B--/i',"$ig_custom_seven",$email_from);
+						$email_from = preg_replace('/--A--ig_custom_eight--B--/i',"$ig_custom_eight",$email_from);
+						$email_from = preg_replace('/--A--ig_custom_nine--B--/i',"$ig_custom_nine",$email_from);
+						$email_from = preg_replace('/--A--ig_custom_ten--B--/i',"$ig_custom_ten",$email_from);
 						$email_from = urldecode($email_from);
 						}
 
@@ -1115,6 +1201,16 @@ if ($match_found > 0)
 						$email_display_name = preg_replace('/--A--ig_custom_three--B--/i',"$ig_custom_three",$email_display_name);
 						$email_display_name = preg_replace('/--A--ig_custom_four--B--/i',"$ig_custom_four",$email_display_name);
 						$email_display_name = preg_replace('/--A--ig_custom_five--B--/i',"$ig_custom_five",$email_display_name);
+						$email_display_name = preg_replace('/--A--camp_custom_six--B--/i',"$camp_custom_six",$email_display_name);
+						$email_display_name = preg_replace('/--A--camp_custom_seven--B--/i',"$camp_custom_seven",$email_display_name);
+						$email_display_name = preg_replace('/--A--camp_custom_eight--B--/i',"$camp_custom_eight",$email_display_name);
+						$email_display_name = preg_replace('/--A--camp_custom_nine--B--/i',"$camp_custom_nine",$email_display_name);
+						$email_display_name = preg_replace('/--A--camp_custom_ten--B--/i',"$camp_custom_ten",$email_display_name);
+						$email_display_name = preg_replace('/--A--ig_custom_six--B--/i',"$ig_custom_six",$email_display_name);
+						$email_display_name = preg_replace('/--A--ig_custom_seven--B--/i',"$ig_custom_seven",$email_display_name);
+						$email_display_name = preg_replace('/--A--ig_custom_eight--B--/i',"$ig_custom_eight",$email_display_name);
+						$email_display_name = preg_replace('/--A--ig_custom_nine--B--/i',"$ig_custom_nine",$email_display_name);
+						$email_display_name = preg_replace('/--A--ig_custom_ten--B--/i',"$ig_custom_ten",$email_display_name);
 						$email_display_name = urldecode($email_display_name);
 						}
 
