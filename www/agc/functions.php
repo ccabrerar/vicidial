@@ -61,6 +61,7 @@
 # 251205-1742 - Fix for undefined variable issue
 # 260203-1600 - Code updates for PHP8 compatibility
 # 261101-1928 - Added encode_uuidv4 function
+# 261205-0804 - Added custom 6-10 for campaigns and in-groups
 #
 # $mysql_queries = 28
 
@@ -1365,7 +1366,7 @@ function custom_list_fields_values($lead_id,$list_id,$uniqueid,$user,$DB,$call_i
 				}
 
 			### find the in-group values for this call
-			$stmt="SELECT custom_one,custom_two,custom_three,custom_four,custom_five from vicidial_inbound_groups where group_id='$temp_group_id';";
+			$stmt="SELECT custom_one,custom_two,custom_three,custom_four,custom_five,custom_six,custom_seven,custom_eight,custom_nine,custom_ten from vicidial_inbound_groups where group_id='$temp_group_id';";
 			if ($DB) {$CFoutput .= "$stmt\n";}
 			$rslt=mysql_to_mysqli($stmt, $link);
 				if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'05XXX',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -1378,6 +1379,11 @@ function custom_list_fields_values($lead_id,$list_id,$uniqueid,$user,$DB,$call_i
 				$ig_custom_three =			$row[2];
 				$ig_custom_four =			$row[3];
 				$ig_custom_five =			$row[4];
+				$ig_custom_six =			$row[5];
+				$ig_custom_seven=			$row[6];
+				$ig_custom_eight=			$row[7];
+				$ig_custom_nine=			$row[8];
+				$ig_custom_ten=				$row[9];
 				}
 			}
 
@@ -1458,6 +1464,16 @@ function custom_list_fields_values($lead_id,$list_id,$uniqueid,$user,$DB,$call_i
 		$CFoutput = preg_replace('/--U--did_carrier_description--V--/i',urlencode($did_carrier_description),$CFoutput);
 		$CFoutput = preg_replace('/--U--list_name--V--/i',urlencode($list_name),$CFoutput);
 		$CFoutput = preg_replace('/--U--list_description--V--/i',urlencode($list_description),$CFoutput);
+		$CFoutput = preg_replace('/--U--camp_custom_six--V--/i',urlencode($camp_custom_six),$CFoutput);
+		$CFoutput = preg_replace('/--U--camp_custom_seven--V--/i',urlencode($camp_custom_seven),$CFoutput);
+		$CFoutput = preg_replace('/--U--camp_custom_eight--V--/i',urlencode($camp_custom_eight),$CFoutput);
+		$CFoutput = preg_replace('/--U--camp_custom_nine--V--/i',urlencode($camp_custom_nine),$CFoutput);
+		$CFoutput = preg_replace('/--U--camp_custom_ten--V--/i',urlencode($camp_custom_ten),$CFoutput);
+		$CFoutput = preg_replace('/--U--ig_custom_six--V--/i',urlencode($ig_custom_six),$CFoutput);
+		$CFoutput = preg_replace('/--U--ig_custom_seven--V--/i',urlencode($ig_custom_seven),$CFoutput);
+		$CFoutput = preg_replace('/--U--ig_custom_eight--V--/i',urlencode($ig_custom_eight),$CFoutput);
+		$CFoutput = preg_replace('/--U--ig_custom_nine--V--/i',urlencode($ig_custom_nine),$CFoutput);
+		$CFoutput = preg_replace('/--U--ig_custom_ten--V--/i',urlencode($ig_custom_ten),$CFoutput);
 
 		$CFoutput = preg_replace('/--A--lead_id--B--/i',"$lead_id",$CFoutput);
 		$CFoutput = preg_replace('/--A--entry_date--B--/i',"$entry_date",$CFoutput);
@@ -1536,6 +1552,16 @@ function custom_list_fields_values($lead_id,$list_id,$uniqueid,$user,$DB,$call_i
 		$CFoutput = preg_replace('/--A--did_carrier_description--B--/i',"$did_carrier_description",$CFoutput);
 		$CFoutput = preg_replace('/--A--list_name--B--/i',"$list_name",$CFoutput);
 		$CFoutput = preg_replace('/--A--list_description--B--/i',"$list_description",$CFoutput);
+		$CFoutput = preg_replace('/--A--camp_custom_six--B--/i',"$camp_custom_six",$CFoutput);
+		$CFoutput = preg_replace('/--A--camp_custom_seven--B--/i',"$camp_custom_seven",$CFoutput);
+		$CFoutput = preg_replace('/--A--camp_custom_eight--B--/i',"$camp_custom_eight",$CFoutput);
+		$CFoutput = preg_replace('/--A--camp_custom_nine--B--/i',"$camp_custom_nine",$CFoutput);
+		$CFoutput = preg_replace('/--A--camp_custom_ten--B--/i',"$camp_custom_ten",$CFoutput);
+		$CFoutput = preg_replace('/--A--ig_custom_six--B--/i',"$ig_custom_six",$CFoutput);
+		$CFoutput = preg_replace('/--A--ig_custom_seven--B--/i',"$ig_custom_seven",$CFoutput);
+		$CFoutput = preg_replace('/--A--ig_custom_eight--B--/i',"$ig_custom_eight",$CFoutput);
+		$CFoutput = preg_replace('/--A--ig_custom_nine--B--/i',"$ig_custom_nine",$CFoutput);
+		$CFoutput = preg_replace('/--A--ig_custom_ten--B--/i',"$ig_custom_ten",$CFoutput);
 
 		if ($gender == 'U') {$CFoutput = preg_replace('/--A--genderUSELECT--B--/i','SELECTED',$CFoutput);}
 		if ($gender == 'M') {$CFoutput = preg_replace('/--A--genderMSELECT--B--/i','SELECTED',$CFoutput);}

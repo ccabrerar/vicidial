@@ -32,6 +32,15 @@
 # exten => _91NXXNXXXXXX,n,Dial(${TESTSIPTRUNK}/${EXTEN:2},${CAMPDTO},Tob(default^pjsipheaders^1))
 # exten => _91NXXNXXXXXX,n,Hangup()
 #
+# ; Send only specific PJSIP Headers that are defined in a settings_continer(test_limited_headers)
+# ; handler
+# exten => pjsipheaders,1,AGI(agi-set_variables.agi,PJSIP-----test_limited_headers)
+# exten => pjsipheaders,n,Return()
+# ; dialplan
+# exten => _91NXXNXXXXXX,1,AGI(agi://127.0.0.1:4577/call_log)
+# exten => _91NXXNXXXXXX,n,Dial(${TESTSIPTRUNK}/${EXTEN:2},${CAMPDTO},Tob(default^pjsipheaders^1))
+# exten => _91NXXNXXXXXX,n,Hangup()
+#
 # ; Send IAXVARs
 # exten => _91NXXNXXXXXX,1,AGI(agi://127.0.0.1:4577/call_log)
 # exten => _91NXXNXXXXXX,n,AGI(agi-set_variables.agi,IAX)
@@ -54,6 +63,8 @@
 # 141211-1643 - Added cpd_unknown_action
 # 230606-0818 - Added remaining vicidial_list fields
 # 260602-1356 - Added var_type option allowing SIP headers, PJSIP headers, and IAXVARs to be set
+# 261206-2034 - Added campaign custom 1-10 variables, Added settings container set-variables option
+#
 
 $script = 'agi-set_variables.agi';
 
@@ -156,8 +167,8 @@ if (length($ARGV[0])>1)
 	
 	### list of command-line array arguments:
 	@ARGV_vars = split(/-----/, $ARGV[0]);
-	$CLI_exten =		$ARGV_vars[0];
-	$force_playback = 	$ARGV_vars[1];
+	$var_type =			$ARGV_vars[0];
+	$container_id = 	$ARGV_vars[1];
 	}
 
 
@@ -254,7 +265,7 @@ if ($sthArows > 0)
 	$sthA->finish();
 	}
 
-$stmtA = "SELECT dial_timeout,cpd_amd_action,cpd_unknown_action FROM vicidial_campaigns where campaign_id='$campaign_id' limit 1;";
+$stmtA = "SELECT dial_timeout,cpd_amd_action,cpd_unknown_action,custom_one,custom_two,custom_three,custom_four,custom_five,custom_six,custom_seven,custom_eight,custom_nine,custom_ten FROM vicidial_campaigns where campaign_id='$campaign_id' limit 1;";
 $sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 $sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
 $sthArows=$sthA->rows;
@@ -263,11 +274,44 @@ if ($sthArows > 0)
 	{
 	@aryA = $sthA->fetchrow_array;
 	$auto_dial_timeout =	$aryA[0];
+	$camp_custom_one =		$aryA[3];
+	$camp_custom_two =		$aryA[4];
+	$camp_custom_three =	$aryA[5];
+	$camp_custom_four =		$aryA[6];
+	$camp_custom_five =		$aryA[7];
+	$camp_custom_six =		$aryA[8];
+	$camp_custom_seven=		$aryA[9];
+	$camp_custom_eight=		$aryA[10];
+	$camp_custom_nine=		$aryA[11];
+	$camp_custom_ten=		$aryA[12];
 	# only set if auto-dial call
 	if ($callerid =~ /^V/)
 		{
 		$cpd_amd_action =		$aryA[1];
 		$cpd_unknown_action =	$aryA[2];
+		}
+	$sthA->finish();
+	}
+else
+	{
+	$stmtA = "SELECT custom_one,custom_two,custom_three,custom_four,custom_five,custom_six,custom_seven,custom_eight,custom_nine,custom_ten FROM vicidial_inbound_groups where group_id='$campaign_id' limit 1;";
+	$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
+	$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
+	$sthArows=$sthA->rows;
+	if ($AGILOG) {$agi_string = "$sthArows|$stmtA|";   &agi_output;}
+	if ($sthArows > 0)
+		{
+		@aryA = $sthA->fetchrow_array;
+		$camp_custom_one =		$aryA[0];
+		$camp_custom_two =		$aryA[1];
+		$camp_custom_three =	$aryA[2];
+		$camp_custom_four =		$aryA[3];
+		$camp_custom_five =		$aryA[4];
+		$camp_custom_six =		$aryA[5];
+		$camp_custom_seven=		$aryA[6];
+		$camp_custom_eight=		$aryA[7];
+		$camp_custom_nine=		$aryA[8];
+		$camp_custom_ten=		$aryA[9];
 		}
 	$sthA->finish();
 	}
@@ -357,178 +401,292 @@ $dialed_number =~ s/ /+/gi;
 
 @vtypes = split( /_/, $var_types );
 
-if ( (grep { $_ eq 'dialplan' } @vtypes) || (length($var_types) < 1) )
+$no_container=1;
+$container_entry='';
+if (length($container_id) > 1) 
 	{
-	$AGI->exec("EXEC Set(_lead_id=$lead_id)");
-	$AGI->exec("EXEC Set(_entry_date=$entry_date)");
-	$AGI->exec("EXEC Set(_modify_date=$modify_date)");
-	$AGI->exec("EXEC Set(_status=$status)");
-	$AGI->exec("EXEC Set(_user=$user)");
-	$AGI->exec("EXEC Set(_vendor_lead_code=$vendor_lead_code)");
-	$AGI->exec("EXEC Set(_source_id=$source_id)");
-	$AGI->exec("EXEC Set(_list_id=$list_id)");
-	$AGI->exec("EXEC Set(_phone_number=$phone_number)");
-	$AGI->exec("EXEC Set(_title=$title)");
-	$AGI->exec("EXEC Set(_first_name=$first_name)");
-	$AGI->exec("EXEC Set(_middle_initial=$middle_initial)");
-	$AGI->exec("EXEC Set(_last_name=$last_name)");
-	$AGI->exec("EXEC Set(_address1=$address1)");
-	$AGI->exec("EXEC Set(_address2=$address2)");
-	$AGI->exec("EXEC Set(_address3=$address3)");
-	$AGI->exec("EXEC Set(_city=$city)");
-	$AGI->exec("EXEC Set(_state=$state)");
-	$AGI->exec("EXEC Set(_province=$province)");
-	$AGI->exec("EXEC Set(_postal_code=$postal_code)");
-	$AGI->exec("EXEC Set(_country_code=$country_code)");
-	$AGI->exec("EXEC Set(_gender=$gender)");
-	$AGI->exec("EXEC Set(_date_of_birth=$date_of_birth)");
-	$AGI->exec("EXEC Set(_alt_phone=$alt_phone)");
-	$AGI->exec("EXEC Set(_email=$email)");
-	$AGI->exec("EXEC Set(_security_phrase=$security_phrase)");
-	$AGI->exec("EXEC Set(_comments=$comments)");
-	$AGI->exec("EXEC Set(_called_count=$called_count)");
-	$AGI->exec("EXEC Set(_last_local_call_time=$last_local_call_time)");
-	$AGI->exec("EXEC Set(_rank=$rank)");
-	$AGI->exec("EXEC Set(_owner=$owner)");
-	$AGI->exec("EXEC Set(_phone_code=$phone_code)");
-	$AGI->exec("EXEC Set(_called_since_last_reset=$called_since_last_reset)");
-	$AGI->exec("EXEC Set(_entry_list_id=$entry_list_id)");
-	$AGI->exec("EXEC Set(_gmt_offset_now=$gmt_offset_now)");
-	$AGI->exec("EXEC Set(_campaign_id=$campaign_id)");
-	$AGI->exec("EXEC Set(_dialed_number=$dialed_number)");
-	$AGI->exec("EXEC Set(_auto_dial_timeout=$auto_dial_timeout)");
-	$AGI->exec("EXEC Set(_cpd_amd_action=$cpd_amd_action)");
-	$AGI->exec("EXEC Set(_cpd_unknown_action=$cpd_unknown_action)");
+	$stmtA= "SELECT container_entry from vicidial_settings_containers where container_id='$container_id';";
+	$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
+	$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
+	$sthArows=$sthA->rows;
+		if ($AGILOG) {$agi_string = "$sthArows|$stmtA|";   &agi_output;}
+	if ($sthArows > 0)
+		{
+		@aryA = $sthA->fetchrow_array;
+		$container_entry	= $aryA[0];
+		$no_container=0;
+		if (length($container_entry) < 3) 
+			{$no_container=3;}
+		}
+	else
+		{$no_container=2;}
+	$sthA->finish();
 	}
-if ( grep { $_ eq 'IAX' } @vtypes )
+
+if ($no_container > 0) 
 	{
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_lead_id)=$lead_id)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_entry_date)=$entry_date)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_modify_date)=$modify_date)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_status)=$status)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_user)=$user)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_vendor_lead_code)=$vendor_lead_code)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_source_id)=$source_id)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_list_id)=$list_id)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_phone_number)=$phone_number)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_title)=$title)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_first_name)=$first_name)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_middle_initial)=$middle_initial)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_last_name)=$last_name)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_address1)=$address1)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_address2)=$address2)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_address3)=$address3)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_city)=$city)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_state)=$state)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_province)=$province)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_postal_code)=$postal_code)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_country_code)=$country_code)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_gender)=$gender)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_date_of_birth)=$date_of_birth)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_alt_phone)=$alt_phone)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_email)=$email)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_security_phrase)=$security_phrase)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_comments)=$comments)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_called_count)=$called_count)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_last_local_call_time)=$last_local_call_time)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_rank)=$rank)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_owner)=$owner)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_phone_code)=$phone_code)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_called_since_last_reset)=$called_since_last_reset)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_entry_list_id)=$entry_list_id)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_gmt_offset_now)=$gmt_offset_now)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_campaign_id)=$campaign_id)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_dialed_number)=$dialed_number)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_auto_dial_timeout)=$auto_dial_timeout)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_cpd_amd_action)=$cpd_amd_action)");
-        $AGI->exec("Set", "IAXVAR(VICIDIAL_cpd_unknown_action)=$cpd_unknown_action)");
+	if ( (grep { $_ eq 'dialplan' } @vtypes) || (length($var_types) < 1) )
+		{
+		$AGI->exec("EXEC Set(_lead_id=$lead_id)");
+		$AGI->exec("EXEC Set(_entry_date=$entry_date)");
+		$AGI->exec("EXEC Set(_modify_date=$modify_date)");
+		$AGI->exec("EXEC Set(_status=$status)");
+		$AGI->exec("EXEC Set(_user=$user)");
+		$AGI->exec("EXEC Set(_vendor_lead_code=$vendor_lead_code)");
+		$AGI->exec("EXEC Set(_source_id=$source_id)");
+		$AGI->exec("EXEC Set(_list_id=$list_id)");
+		$AGI->exec("EXEC Set(_phone_number=$phone_number)");
+		$AGI->exec("EXEC Set(_title=$title)");
+		$AGI->exec("EXEC Set(_first_name=$first_name)");
+		$AGI->exec("EXEC Set(_middle_initial=$middle_initial)");
+		$AGI->exec("EXEC Set(_last_name=$last_name)");
+		$AGI->exec("EXEC Set(_address1=$address1)");
+		$AGI->exec("EXEC Set(_address2=$address2)");
+		$AGI->exec("EXEC Set(_address3=$address3)");
+		$AGI->exec("EXEC Set(_city=$city)");
+		$AGI->exec("EXEC Set(_state=$state)");
+		$AGI->exec("EXEC Set(_province=$province)");
+		$AGI->exec("EXEC Set(_postal_code=$postal_code)");
+		$AGI->exec("EXEC Set(_country_code=$country_code)");
+		$AGI->exec("EXEC Set(_gender=$gender)");
+		$AGI->exec("EXEC Set(_date_of_birth=$date_of_birth)");
+		$AGI->exec("EXEC Set(_alt_phone=$alt_phone)");
+		$AGI->exec("EXEC Set(_email=$email)");
+		$AGI->exec("EXEC Set(_security_phrase=$security_phrase)");
+		$AGI->exec("EXEC Set(_comments=$comments)");
+		$AGI->exec("EXEC Set(_called_count=$called_count)");
+		$AGI->exec("EXEC Set(_last_local_call_time=$last_local_call_time)");
+		$AGI->exec("EXEC Set(_rank=$rank)");
+		$AGI->exec("EXEC Set(_owner=$owner)");
+		$AGI->exec("EXEC Set(_phone_code=$phone_code)");
+		$AGI->exec("EXEC Set(_called_since_last_reset=$called_since_last_reset)");
+		$AGI->exec("EXEC Set(_entry_list_id=$entry_list_id)");
+		$AGI->exec("EXEC Set(_gmt_offset_now=$gmt_offset_now)");
+		$AGI->exec("EXEC Set(_campaign_id=$campaign_id)");
+		$AGI->exec("EXEC Set(_dialed_number=$dialed_number)");
+		$AGI->exec("EXEC Set(_auto_dial_timeout=$auto_dial_timeout)");
+		$AGI->exec("EXEC Set(_cpd_amd_action=$cpd_amd_action)");
+		$AGI->exec("EXEC Set(_cpd_unknown_action=$cpd_unknown_action)");
+		$AGI->exec("EXEC Set(_camp_custom_one=$camp_custom_one)");
+		$AGI->exec("EXEC Set(_camp_custom_two=$camp_custom_two)");
+		$AGI->exec("EXEC Set(_camp_custom_three=$camp_custom_three)");
+		$AGI->exec("EXEC Set(_camp_custom_four=$camp_custom_four)");
+		$AGI->exec("EXEC Set(_camp_custom_five=$camp_custom_five)");
+		$AGI->exec("EXEC Set(_camp_custom_six=$camp_custom_six)");
+		$AGI->exec("EXEC Set(_camp_custom_seven=$camp_custom_seven)");
+		$AGI->exec("EXEC Set(_camp_custom_eight=$camp_custom_eight)");
+		$AGI->exec("EXEC Set(_camp_custom_nine=$camp_custom_nine)");
+		$AGI->exec("EXEC Set(_camp_custom_ten=$camp_custom_ten)");
+		}
+	if ( grep { $_ eq 'IAX' } @vtypes )
+		{
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_lead_id)=$lead_id)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_entry_date)=$entry_date)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_modify_date)=$modify_date)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_status)=$status)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_user)=$user)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_vendor_lead_code)=$vendor_lead_code)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_source_id)=$source_id)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_list_id)=$list_id)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_phone_number)=$phone_number)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_title)=$title)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_first_name)=$first_name)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_middle_initial)=$middle_initial)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_last_name)=$last_name)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_address1)=$address1)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_address2)=$address2)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_address3)=$address3)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_city)=$city)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_state)=$state)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_province)=$province)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_postal_code)=$postal_code)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_country_code)=$country_code)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_gender)=$gender)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_date_of_birth)=$date_of_birth)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_alt_phone)=$alt_phone)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_email)=$email)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_security_phrase)=$security_phrase)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_comments)=$comments)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_called_count)=$called_count)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_last_local_call_time)=$last_local_call_time)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_rank)=$rank)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_owner)=$owner)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_phone_code)=$phone_code)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_called_since_last_reset)=$called_since_last_reset)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_entry_list_id)=$entry_list_id)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_gmt_offset_now)=$gmt_offset_now)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_campaign_id)=$campaign_id)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_dialed_number)=$dialed_number)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_auto_dial_timeout)=$auto_dial_timeout)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_cpd_amd_action)=$cpd_amd_action)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_cpd_unknown_action)=$cpd_unknown_action)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_camp_custom_one)=$camp_custom_one)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_camp_custom_two)=$camp_custom_two)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_camp_custom_three)=$camp_custom_three)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_camp_custom_four)=$camp_custom_four)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_camp_custom_five)=$camp_custom_five)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_camp_custom_six)=$camp_custom_six)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_camp_custom_seven)=$camp_custom_seven)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_camp_custom_eight)=$camp_custom_eight)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_camp_custom_nine)=$camp_custom_nine)");
+		$AGI->exec("Set", "IAXVAR(VICIDIAL_camp_custom_ten)=$camp_custom_ten)");
+		}
+	if ( grep { $_ eq 'SIP' } @vtypes )
+		{
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-lead_id:$lead_id");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-entry_date:$entry_date");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-modify_date:$modify_date");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-status:$status");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-user:$user");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-vendor_lead_code:$vendor_lead_code");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-source_id:$source_id");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-list_id:$list_id");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-phone_number:$phone_number");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-title:$title");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-first_name:$first_name");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-middle_initial:$middle_initial");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-last_name:$last_name");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-address1:$address1");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-address2:$address2");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-address3:$address3");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-city:$city");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-state:$state");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-province:$province");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-postal_code:$postal_code");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-country_code:$country_code");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-gender:$gender");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-date_of_birth:$date_of_birth");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-alt_phone:$alt_phone");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-email:$email");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-security_phrase:$security_phrase");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-comments:$comments");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-called_count:$called_count");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-last_local_call_time:$last_local_call_time");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-rank:$rank");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-owner:$owner");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-phone_code:$phone_code");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-called_since_last_reset:$called_since_last_reset");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-entry_list_id:$entry_list_id");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-gmt_offset_now:$gmt_offset_now");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-campaign_id:$campaign_id");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-dialed_number:$dialed_number");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-auto_dial_timeout:$auto_dial_timeout");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-cpd_amd_action:$cpd_amd_action");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-cpd_unknown_action:$cpd_unknown_action");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-camp_custom_one:$camp_custom_one)");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-camp_custom_two:$camp_custom_two)");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-camp_custom_three:$camp_custom_three)");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-camp_custom_four:$camp_custom_four)");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-camp_custom_five:$camp_custom_five)");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-camp_custom_six:$camp_custom_six)");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-camp_custom_seven:$camp_custom_seven)");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-camp_custom_eight:$camp_custom_eight)");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-camp_custom_nine:$camp_custom_nine)");
+		$AGI->exec("SIPAddHeader", "X-VICIDIAL-camp_custom_ten:$camp_custom_ten)");
+		}
+	if ( grep { $_ eq 'PJSIP' } @vtypes )
+		{
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-lead_id)=$lead_id)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-entry_date)=$entry_date)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-modify_date)=$modify_date)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-status)=$status)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-user)=$user)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-vendor_lead_code)=$vendor_lead_code)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-source_id)=$source_id)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-list_id)=$list_id)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-phone_number)=$phone_number)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-title)=$title)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-first_name)=$first_name)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-middle_initial)=$middle_initial)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-last_name)=$last_name)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-address1)=$address1)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-address2)=$address2)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-address3)=$address3)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-city)=$city)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-state)=$state)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-province)=$province)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-postal_code)=$postal_code)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-country_code)=$country_code)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-gender)=$gender)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-date_of_birth)=$date_of_birth)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-alt_phone)=$alt_phone)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-email)=$email)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-security_phrase)=$security_phrase)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-comments)=$comments)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-called_count)=$called_count)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-last_local_call_time)=$last_local_call_time)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-rank)=$rank)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-owner)=$owner)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-phone_code)=$phone_code)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-called_since_last_reset)=$called_since_last_reset)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-entry_list_id)=$entry_list_id)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-gmt_offset_now)=$gmt_offset_now)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-campaign_id)=$campaign_id)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-dialed_number)=$dialed_number)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-auto_dial_timeout)=$auto_dial_timeout)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-cpd_amd_action)=$cpd_amd_action)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-cpd_unknown_action)=$cpd_unknown_action)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-camp_custom_one)=$camp_custom_one)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-camp_custom_two)=$camp_custom_two)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-camp_custom_three)=$camp_custom_three)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-camp_custom_four)=$camp_custom_four)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-camp_custom_five)=$camp_custom_five)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-camp_custom_six)=$camp_custom_six)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-camp_custom_seven)=$camp_custom_seven)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-camp_custom_eight)=$camp_custom_eight)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-camp_custom_nine)=$camp_custom_nine)");
+		$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-camp_custom_ten)=$camp_custom_ten)");
+		}
 	}
-if ( grep { $_ eq 'SIP' } @vtypes )
-        {
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-lead_id:$lead_id");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-entry_date:$entry_date");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-modify_date:$modify_date");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-status:$status");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-user:$user");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-vendor_lead_code:$vendor_lead_code");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-source_id:$source_id");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-list_id:$list_id");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-phone_number:$phone_number");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-title:$title");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-first_name:$first_name");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-middle_initial:$middle_initial");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-last_name:$last_name");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-address1:$address1");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-address2:$address2");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-address3:$address3");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-city:$city");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-state:$state");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-province:$province");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-postal_code:$postal_code");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-country_code:$country_code");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-gender:$gender");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-date_of_birth:$date_of_birth");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-alt_phone:$alt_phone");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-email:$email");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-security_phrase:$security_phrase");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-comments:$comments");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-called_count:$called_count");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-last_local_call_time:$last_local_call_time");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-rank:$rank");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-owner:$owner");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-phone_code:$phone_code");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-called_since_last_reset:$called_since_last_reset");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-entry_list_id:$entry_list_id");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-gmt_offset_now:$gmt_offset_now");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-campaign_id:$campaign_id");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-dialed_number:$dialed_number");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-auto_dial_timeout:$auto_dial_timeout");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-cpd_amd_action:$cpd_amd_action");
-        $AGI->exec("SIPAddHeader", "X-VICIDIAL-cpd_unknown_action:$cpd_unknown_action");
-        }
-if ( grep { $_ eq 'PJSIP' } @vtypes )
-        {
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-lead_id)=$lead_id)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-entry_date)=$entry_date)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-modify_date)=$modify_date)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-status)=$status)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-user)=$user)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-vendor_lead_code)=$vendor_lead_code)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-source_id)=$source_id)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-list_id)=$list_id)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-phone_number)=$phone_number)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-title)=$title)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-first_name)=$first_name)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-middle_initial)=$middle_initial)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-last_name)=$last_name)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-address1)=$address1)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-address2)=$address2)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-address3)=$address3)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-city)=$city)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-state)=$state)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-province)=$province)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-postal_code)=$postal_code)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-country_code)=$country_code)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-gender)=$gender)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-date_of_birth)=$date_of_birth)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-alt_phone)=$alt_phone)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-email)=$email)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-security_phrase)=$security_phrase)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-comments)=$comments)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-called_count)=$called_count)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-last_local_call_time)=$last_local_call_time)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-rank)=$rank)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-owner)=$owner)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-phone_code)=$phone_code)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-called_since_last_reset)=$called_since_last_reset)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-entry_list_id)=$entry_list_id)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-gmt_offset_now)=$gmt_offset_now)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-campaign_id)=$campaign_id)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-dialed_number)=$dialed_number)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-auto_dial_timeout)=$auto_dial_timeout)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-cpd_amd_action)=$cpd_amd_action)");
-        $AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-cpd_unknown_action)=$cpd_unknown_action)");
-        }
+else
+	{
+	if ($AGILOG) {$agi_string = "     CONTAINER DEFINED: |$container_id|$now_date|$calleridname|$phone_number|";   &agi_output;}
+	@container_lines = split(/\n/,$container_entry);
+	$i=0;
+	foreach(@container_lines)
+		{
+		$container_lines[$i] =~ s/;.*|\r|\t| //gi;
+		if (length($container_lines[$i]) > 3)
+			{
+			if ($container_lines[$i] =~ /\|/i)
+				{
+				@new_var = split(/\|/,$container_lines[$i]);
+				$new_label =	$new_var[0];
+				$new_value =	$new_var[1];
+				}
+			else
+				{
+				$new_label =	$container_lines[$i];
+				$new_value =	$container_lines[$i];
+				}
+			if($DBX) {print STDERR "$new_label = $new_value \n";}
+
+			if ( ( (grep { $_ eq 'dialplan' } @vtypes) || (length($var_types) < 1) ) || ($var_type eq '') )
+				{
+				$AGI->exec("EXEC Set(_$new_label=$$new_value)");
+				if($DBX) {print STDERR "     dialplan var set: $new_label = $new_value \n";}
+				}
+			if ( ( grep { $_ eq 'IAX' } @vtypes ) || ($var_type eq 'IAX') )
+				{
+				$AGI->exec("Set", "IAXVAR(VICIDIAL_$new_label)=$$new_value)");
+				if($DBX) {print STDERR "     IAX var set: $new_label = $new_value \n";}
+				}
+			if ( ( grep { $_ eq 'SIP' } @vtypes ) || ($var_type eq 'SIP') )
+				{
+				$AGI->exec("SIPAddHeader", "X-VICIDIAL-$new_label:$$new_value)");
+				if($DBX) {print STDERR "     SIP var set: $new_label = $new_value \n";}
+				}
+			if ( ( grep { $_ eq 'PJSIP' } @vtypes ) || ($var_type eq 'PJSIP') )
+				{
+				$AGI->exec("Set", "PJSIP_HEADER(add,X-VICIDIAL-$new_label)=$$new_value)");
+				if($DBX) {print STDERR "     PJSIP var set: $new_label = $new_value \n";}
+				}
+			}
+		else
+			{if ($DBX > 0) {print "     blank line: $i|$container_lines[$i]|\n";}}
+		$i++;
+		}
+	}
 
 $dbhA->disconnect();
 

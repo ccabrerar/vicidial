@@ -569,10 +569,11 @@
 # 260403-2155 - Added vicidial_max_inbound_cache logging
 # 260529-0914 - Added code to allow for AMDnotesBox
 # 261120-1858 - Fix for rare Stereo Call Recording issue
+# 261205-2140 - Added custom 6-10 for campaigns and in-groups
 #
 
-$version = '2.14-462';
-$build = '261120-1858';
+$version = '2.14-463';
+$build = '261205-2140';
 $php_script = 'vdc_db_query.php';
 $mel=1;					# Mysql Error Log enabled = 1
 $mysql_log_count=10001;
@@ -2662,7 +2663,7 @@ if ($ACTION == 'manDiaLnextCaLL')
 
 		$local_call_time='24hours';
 		##### gather local call time, user_group_script settings from campaign
-		$stmt="SELECT local_call_time,user_group_script,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions,recording_dtmf_muting FROM vicidial_campaigns where campaign_id='$campaign';";
+		$stmt="SELECT local_call_time,user_group_script,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions,recording_dtmf_muting,custom_six,custom_seven,custom_eight,custom_nine,custom_ten FROM vicidial_campaigns where campaign_id='$campaign';";
 		$rslt=mysql_to_mysqli($stmt, $link);
 			if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00353',$user,$server_ip,$session_name,$one_mysql_log);}
 		if ($DB) {echo "$stmt\n";}
@@ -2679,6 +2680,11 @@ if ($ACTION == 'manDiaLnextCaLL')
 			$camp_custom_five =			$row[6];
 			$state_descriptions =		$row[7];
 			$recording_dtmf_muting =	$row[8];
+			$camp_custom_six =			$row[9];
+			$camp_custom_seven=			$row[10];
+			$camp_custom_eight=			$row[11];
+			$camp_custom_nine=			$row[12];
+			$camp_custom_ten=			$row[13];
 			if ( ($SSrecording_dtmf_detection < 1) or ($SSrecording_dtmf_muting < 1) )
 				{$recording_dtmf_muting=0;}
 			}
@@ -5943,6 +5949,11 @@ if ($ACTION == 'manDiaLnextCaLL')
 						$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_three--B--/i',urlencode(trim($camp_custom_three)),$start_call_urlARY[$j]);
 						$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_four--B--/i',urlencode(trim($camp_custom_four)),$start_call_urlARY[$j]);
 						$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_five--B--/i',urlencode(trim($camp_custom_five)),$start_call_urlARY[$j]);
+						$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_six--B--/i',urlencode(trim($camp_custom_six)),$start_call_urlARY[$j]);
+						$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_seven--B--/i',urlencode(trim($camp_custom_seven)),$start_call_urlARY[$j]);
+						$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_eight--B--/i',urlencode(trim($camp_custom_eight)),$start_call_urlARY[$j]);
+						$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_nine--B--/i',urlencode(trim($camp_custom_nine)),$start_call_urlARY[$j]);
+						$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_ten--B--/i',urlencode(trim($camp_custom_ten)),$start_call_urlARY[$j]);
 						$start_call_urlARY[$j] = preg_replace('/--A--talk_time--B--/i',"0",$start_call_urlARY[$j]);
 						$start_call_urlARY[$j] = preg_replace('/--A--talk_time_min--B--/i',"0",$start_call_urlARY[$j]);
 						$start_call_urlARY[$j] = preg_replace('/--A--entry_list_id--B--/i',urlencode(trim($entry_list_id)),$start_call_urlARY[$j]);
@@ -6684,7 +6695,7 @@ if ($ACTION == 'manDiaLonly')
 		### check for manual dial filter and extension append settings in campaign
 		$use_eac=0;
 		$use_custom_cid='N';
-		$stmt = "SELECT manual_dial_filter,use_internal_dnc,use_campaign_dnc,use_other_campaign_dnc,extension_appended_cidname,start_call_url,scheduled_callbacks_auto_reschedule,dial_timeout_lead_container,daily_call_count_limit,daily_limit_manual,call_limit_24hour_method,call_limit_24hour_scope,call_limit_24hour,call_limit_24hour_override,custom_one,custom_two,custom_three,custom_four,custom_five,daily_phone_number_call_limit,state_descriptions,call_count_limit_restrict,call_count_limit,recording_dtmf_muting FROM vicidial_campaigns where campaign_id='$campaign';";
+		$stmt = "SELECT manual_dial_filter,use_internal_dnc,use_campaign_dnc,use_other_campaign_dnc,extension_appended_cidname,start_call_url,scheduled_callbacks_auto_reschedule,dial_timeout_lead_container,daily_call_count_limit,daily_limit_manual,call_limit_24hour_method,call_limit_24hour_scope,call_limit_24hour,call_limit_24hour_override,custom_one,custom_two,custom_three,custom_four,custom_five,daily_phone_number_call_limit,state_descriptions,call_count_limit_restrict,call_count_limit,recording_dtmf_muting,custom_six,custom_seven,custom_eight,custom_nine,custom_ten FROM vicidial_campaigns where campaign_id='$campaign';";
 		$rslt=mysql_to_mysqli($stmt, $link);
 			if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00325',$user,$server_ip,$session_name,$one_mysql_log);}
 		if ($DB) {echo "$stmt\n";}
@@ -6716,6 +6727,11 @@ if ($ACTION == 'manDiaLonly')
 			$call_count_limit_restrict =			$row[21];
 			$call_count_limit =						$row[22];
 			$recording_dtmf_muting =				$row[23];
+			$camp_custom_six =						$row[24];
+			$camp_custom_seven=						$row[25];
+			$camp_custom_eight=						$row[26];
+			$camp_custom_nine=						$row[27];
+			$camp_custom_ten=						$row[28];
 			if ( ($SSrecording_dtmf_detection < 1) or ($SSrecording_dtmf_muting < 1) )
 				{$recording_dtmf_muting=0;}
 			}
@@ -8035,6 +8051,11 @@ if ($ACTION == 'manDiaLonly')
 				$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_three--B--/i',urlencode(trim($camp_custom_three)),$start_call_urlARY[$j]);
 				$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_four--B--/i',urlencode(trim($camp_custom_four)),$start_call_urlARY[$j]);
 				$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_five--B--/i',urlencode(trim($camp_custom_five)),$start_call_urlARY[$j]);
+				$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_six--B--/i',urlencode(trim($camp_custom_six)),$start_call_urlARY[$j]);
+				$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_seven--B--/i',urlencode(trim($camp_custom_seven)),$start_call_urlARY[$j]);
+				$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_eight--B--/i',urlencode(trim($camp_custom_eight)),$start_call_urlARY[$j]);
+				$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_nine--B--/i',urlencode(trim($camp_custom_nine)),$start_call_urlARY[$j]);
+				$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_ten--B--/i',urlencode(trim($camp_custom_ten)),$start_call_urlARY[$j]);
 				$start_call_urlARY[$j] = preg_replace('/--A--talk_time--B--/i',"0",$start_call_urlARY[$j]);
 				$start_call_urlARY[$j] = preg_replace('/--A--talk_time_min--B--/i',"0",$start_call_urlARY[$j]);
 				$start_call_urlARY[$j] = preg_replace('/--A--entry_list_id--B--/i',urlencode(trim($entry_list_id)),$start_call_urlARY[$j]);
@@ -10941,7 +10962,7 @@ if ($ACTION == 'VDADcheckINCOMING')
 					$CBcomments =		trim("$row[3]");
 					}
 				}
-			$stmt="SELECT owner_populate,user_group_script,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions,stereo_recording,stereo_recording_agent,amd_agent_display,amd_type FROM vicidial_campaigns where campaign_id='$campaign';";
+			$stmt="SELECT owner_populate,user_group_script,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions,stereo_recording,stereo_recording_agent,amd_agent_display,amd_type,custom_six,custom_seven,custom_eight,custom_nine,custom_ten FROM vicidial_campaigns where campaign_id='$campaign';";
 			$rslt=mysql_to_mysqli($stmt, $link);
 				if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00444',$user,$server_ip,$session_name,$one_mysql_log);}
 			if ($DB) {echo "$stmt\n";}
@@ -10961,6 +10982,11 @@ if ($ACTION == 'VDADcheckINCOMING')
 				$stereo_recording_agent =	$row[9];
 				$amd_agent_display =		$row[10];
 				$amd_type =					$row[11];
+				$camp_custom_six =			$row[12];
+				$camp_custom_seven=			$row[13];
+				$camp_custom_eight=			$row[14];
+				$camp_custom_nine=			$row[15];
+				$camp_custom_ten=			$row[16];
 				}
 			$ownerSQL='';
 			if ( ($owner_populate=='ENABLED') and ( (strlen($owner) < 1) or ($owner=='NULL') ) )
@@ -11431,9 +11457,14 @@ if ($ACTION == 'VDADcheckINCOMING')
 				$ig_custom_three='';
 				$ig_custom_four='';
 				$ig_custom_five='';
+				$ig_custom_six='';
+				$ig_custom_seven='';
+				$ig_custom_eight='';
+				$ig_custom_nine='';
+				$ig_custom_ten='';
 				$ig_state_descriptions='';
 
-				$stmt = "SELECT group_name,group_color,web_form_address,fronter_display,ingroup_script,get_call_launch,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_xfer_group,ingroup_recording_override,ingroup_rec_filename,default_group_alias,web_form_address_two,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,uniqueid_status_display,uniqueid_status_prefix,timer_action_destination,web_form_address_three,status_group_id,inbound_survey,ingroup_script_two,browser_alert_sound,browser_alert_volume,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions,stereo_recording,stereo_recording_agent,recording_dtmf_muting from vicidial_inbound_groups where group_id='$VDADchannel_group';";
+				$stmt = "SELECT group_name,group_color,web_form_address,fronter_display,ingroup_script,get_call_launch,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_xfer_group,ingroup_recording_override,ingroup_rec_filename,default_group_alias,web_form_address_two,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,uniqueid_status_display,uniqueid_status_prefix,timer_action_destination,web_form_address_three,status_group_id,inbound_survey,ingroup_script_two,browser_alert_sound,browser_alert_volume,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions,stereo_recording,stereo_recording_agent,recording_dtmf_muting,custom_six,custom_seven,custom_eight,custom_nine,custom_ten from vicidial_inbound_groups where group_id='$VDADchannel_group';";
 				if ($DB) {echo "$stmt\n";}
 				$rslt=mysql_to_mysqli($stmt, $link);
 					if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00119',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -11481,6 +11512,11 @@ if ($ACTION == 'VDADcheckINCOMING')
 					$stereo_recording =					$row[38];
 					$stereo_recording_agent =			$row[39];
 					$recording_dtmf_muting =			$row[40];
+					$ig_custom_six =					$row[41];
+					$ig_custom_seven=					$row[42];
+					$ig_custom_eight=					$row[43];
+					$ig_custom_nine=					$row[44];
+					$ig_custom_ten=						$row[45];
 					if ( ($SSrecording_dtmf_detection < 1) or ($SSrecording_dtmf_muting < 1) )
 						{$recording_dtmf_muting=0;}
 
@@ -11519,7 +11555,7 @@ if ($ACTION == 'VDADcheckINCOMING')
 					if ($force_disable > 0)
 						{$talk_sec_urls_secs = '';}
 
-					$stmt = "SELECT campaign_script,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_group_alias,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,timer_action_destination,default_xfer_group,campaign_script_two,browser_alert_sound,browser_alert_volume,custom_one,custom_two,custom_three,custom_four,custom_five from vicidial_campaigns where campaign_id='$campaign';";
+					$stmt = "SELECT campaign_script,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_group_alias,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,timer_action_destination,default_xfer_group,campaign_script_two,browser_alert_sound,browser_alert_volume,custom_one,custom_two,custom_three,custom_four,custom_five,custom_six,custom_seven,custom_eight,custom_nine,custom_ten from vicidial_campaigns where campaign_id='$campaign';";
 					if ($DB) {echo "$stmt\n";}
 					$rslt=mysql_to_mysqli($stmt, $link);
 						if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00181',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -11571,6 +11607,11 @@ if ($ACTION == 'VDADcheckINCOMING')
 						$camp_custom_three =				$row[21];
 						$camp_custom_four =					$row[22];
 						$camp_custom_five =					$row[23];
+						$camp_custom_six =					$row[24];
+						$camp_custom_seven=					$row[25];
+						$camp_custom_eight=					$row[26];
+						$camp_custom_nine=					$row[27];
+						$camp_custom_ten=					$row[28];
 
 						if ( ( (preg_match('/NONE/',$VDCL_ingroup_script)) and (strlen($VDCL_ingroup_script) < 5) ) or (strlen($VDCL_ingroup_script) < 1) )
 							{
@@ -12087,6 +12128,11 @@ if ($ACTION == 'VDADcheckINCOMING')
 			$LeaD_InfO .=	$ig_custom_three . "\n";
 			$LeaD_InfO .=	$ig_custom_four . "\n";
 			$LeaD_InfO .=	$ig_custom_five . "\n";
+			$LeaD_InfO .=	$ig_custom_six . "\n";
+			$LeaD_InfO .=	$ig_custom_seven . "\n";
+			$LeaD_InfO .=	$ig_custom_eight . "\n";
+			$LeaD_InfO .=	$ig_custom_nine . "\n";
+			$LeaD_InfO .=	$ig_custom_ten . "\n";
 			$LeaD_InfO .=	$state_color . "\n";
 			$LeaD_InfO .=	$state_name . "\n";
 
@@ -12294,6 +12340,11 @@ if ($ACTION == 'VDADcheckINCOMING')
 					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_three--B--/i',urlencode(trim($camp_custom_three)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_four--B--/i',urlencode(trim($camp_custom_four)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_five--B--/i',urlencode(trim($camp_custom_five)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_six--B--/i',urlencode(trim($camp_custom_six)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_seven--B--/i',urlencode(trim($camp_custom_seven)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_eight--B--/i',urlencode(trim($camp_custom_eight)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_nine--B--/i',urlencode(trim($camp_custom_nine)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_ten--B--/i',urlencode(trim($camp_custom_ten)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--talk_time--B--/i',"0",$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--talk_time_min--B--/i',"0",$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--entry_list_id--B--/i',urlencode(trim($entry_list_id)),$start_call_urlARY[$j]);
@@ -12317,6 +12368,11 @@ if ($ACTION == 'VDADcheckINCOMING')
 					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_three--B--/i',urlencode(trim($ig_custom_three)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_four--B--/i',urlencode(trim($ig_custom_four)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_five--B--/i',urlencode(trim($ig_custom_five)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_six--B--/i',urlencode(trim($ig_custom_six)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_seven--B--/i',urlencode(trim($ig_custom_seven)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_eight--B--/i',urlencode(trim($ig_custom_eight)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_nine--B--/i',urlencode(trim($ig_custom_nine)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_ten--B--/i',urlencode(trim($ig_custom_ten)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--agent_email--B--/i',urlencode(trim($agent_email)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--called_count--B--/i',urlencode(trim($called_count)),$start_call_urlARY[$j]);
 
@@ -13221,7 +13277,7 @@ if ($ACTION == 'VDADcheckINCOMINGother')
 				$row=mysqli_fetch_row($rslt);
 				$VDCL_front_VDlog	=$row[0];
 				}
-			$stmt = "SELECT group_name,group_color,web_form_address,fronter_display,ingroup_script,get_call_launch,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_xfer_group,ingroup_recording_override,ingroup_rec_filename,default_group_alias,web_form_address_two,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,uniqueid_status_display,uniqueid_status_prefix,timer_action_destination,web_form_address_three,status_group_id,ingroup_script_two,browser_alert_sound,browser_alert_volume,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions from vicidial_inbound_groups where group_id='$VDADchannel_group';";
+			$stmt = "SELECT group_name,group_color,web_form_address,fronter_display,ingroup_script,get_call_launch,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_xfer_group,ingroup_recording_override,ingroup_rec_filename,default_group_alias,web_form_address_two,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,uniqueid_status_display,uniqueid_status_prefix,timer_action_destination,web_form_address_three,status_group_id,ingroup_script_two,browser_alert_sound,browser_alert_volume,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions,custom_six,custom_seven,custom_eight,custom_nine,custom_ten from vicidial_inbound_groups where group_id='$VDADchannel_group';";
 			if ($DB) {echo "$stmt\n";}
 			$rslt=mysql_to_mysqli($stmt, $link);
 				if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00500',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -13265,10 +13321,15 @@ if ($ACTION == 'VDADcheckINCOMINGother')
 				$ig_custom_four =					$row[34];
 				$ig_custom_five =					$row[35];
 				$ig_state_descriptions =			$row[36];
+				$ig_custom_six =					$row[37];
+				$ig_custom_seven=					$row[38];
+				$ig_custom_eight=					$row[39];
+				$ig_custom_nine=					$row[40];
+				$ig_custom_ten=						$row[41];
 
 				$status_group_gather_data = status_group_gather($row[27],'INGROUP');
 
-				$stmt = "SELECT campaign_script,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_group_alias,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,timer_action_destination,campaign_script_two,browser_alert_sound,browser_alert_volume,user_group_script,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions from vicidial_campaigns where campaign_id='$campaign';";
+				$stmt = "SELECT campaign_script,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_group_alias,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,timer_action_destination,campaign_script_two,browser_alert_sound,browser_alert_volume,user_group_script,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions,custom_six,custom_seven,custom_eight,custom_nine,custom_ten from vicidial_campaigns where campaign_id='$campaign';";
 				if ($DB) {echo "$stmt\n";}
 				$rslt=mysql_to_mysqli($stmt, $link);
 					if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00501',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -13310,6 +13371,11 @@ if ($ACTION == 'VDADcheckINCOMINGother')
 					$camp_custom_three =	$row[21];
 					$camp_custom_four =		$row[22];
 					$camp_custom_five =		$row[23];
+					$camp_custom_six =		$row[24];
+					$camp_custom_seven=		$row[25];
+					$camp_custom_eight=		$row[26];
+					$camp_custom_nine=		$row[27];
+					$camp_custom_ten=		$row[28];
 					if ( (strlen($ig_state_descriptions) > 0) and (!preg_match("/---DISABLED---/",$ig_state_descriptions)) )
 						{$state_descriptions =		$ig_state_descriptions;}
 					else
@@ -13392,7 +13458,7 @@ if ($ACTION == 'VDADcheckINCOMINGother')
 				}
 			else
 				{
-				$stmt = "SELECT campaign_script,get_call_launch,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_group_alias,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,timer_action_destination,campaign_script_two,user_group_script,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions from vicidial_campaigns where campaign_id='$VDADchannel_group';";
+				$stmt = "SELECT campaign_script,get_call_launch,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_group_alias,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,timer_action_destination,campaign_script_two,user_group_script,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions from,custom_six,custom_seven,custom_eight,custom_nine,custom_ten vicidial_campaigns where campaign_id='$VDADchannel_group';";
 				if ($DB) {echo "$stmt\n";}
 				$rslt=mysql_to_mysqli($stmt, $link);
 					if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00505',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -13423,6 +13489,11 @@ if ($ACTION == 'VDADcheckINCOMINGother')
 					$camp_custom_four =				$row[21];
 					$camp_custom_five =				$row[22];
 					$state_descriptions =			$row[23];
+					$camp_custom_six =				$row[24];
+					$camp_custom_seven=				$row[25];
+					$camp_custom_eight=				$row[26];
+					$camp_custom_nine=				$row[27];
+					$camp_custom_ten=				$row[28];
 					}
 
 				$stmt = "SELECT group_web_vars from vicidial_campaign_agents where campaign_id='$VDADchannel_group' and user='$user';";
@@ -13745,6 +13816,11 @@ if ($ACTION == 'VDADcheckINCOMINGother')
 			$LeaD_InfO .=	$ig_custom_three . "\n";
 			$LeaD_InfO .=	$ig_custom_four . "\n";
 			$LeaD_InfO .=	$ig_custom_five . "\n";
+			$LeaD_InfO .=	$ig_custom_six . "\n";
+			$LeaD_InfO .=	$ig_custom_seven . "\n";
+			$LeaD_InfO .=	$ig_custom_eight . "\n";
+			$LeaD_InfO .=	$ig_custom_nine . "\n";
+			$LeaD_InfO .=	$ig_custom_ten . "\n";
 			$LeaD_InfO .=	$state_color . "\n";
 			$LeaD_InfO .=	$state_name . "\n";
 
@@ -13952,6 +14028,11 @@ if ($ACTION == 'VDADcheckINCOMINGother')
 					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_three--B--/i',urlencode(trim($camp_custom_three)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_four--B--/i',urlencode(trim($camp_custom_four)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_five--B--/i',urlencode(trim($camp_custom_five)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_six--B--/i',urlencode(trim($camp_custom_six)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_seven--B--/i',urlencode(trim($camp_custom_seven)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_eight--B--/i',urlencode(trim($camp_custom_eight)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_nine--B--/i',urlencode(trim($camp_custom_nine)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--camp_custom_ten--B--/i',urlencode(trim($camp_custom_ten)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--talk_time--B--/i',"0",$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--talk_time_min--B--/i',"0",$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--entry_list_id--B--/i',urlencode(trim($entry_list_id)),$start_call_urlARY[$j]);
@@ -13975,6 +14056,11 @@ if ($ACTION == 'VDADcheckINCOMINGother')
 					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_three--B--/i',urlencode(trim($ig_custom_three)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_four--B--/i',urlencode(trim($ig_custom_four)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_five--B--/i',urlencode(trim($ig_custom_five)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_six--B--/i',urlencode(trim($ig_custom_six)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_seven--B--/i',urlencode(trim($ig_custom_seven)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_eight--B--/i',urlencode(trim($ig_custom_eight)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_nine--B--/i',urlencode(trim($ig_custom_nine)),$start_call_urlARY[$j]);
+					$start_call_urlARY[$j] = preg_replace('/--A--ig_custom_ten--B--/i',urlencode(trim($ig_custom_ten)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--agent_email--B--/i',urlencode(trim($agent_email)),$start_call_urlARY[$j]);
 					$start_call_urlARY[$j] = preg_replace('/--A--called_count--B--/i',urlencode(trim($called_count)),$start_call_urlARY[$j]);
 
@@ -14559,7 +14645,7 @@ if ($ACTION == 'LeaDSearcHSelecTUpdatE')
 				$script_recording_delay = $row[0];
 				}
 
-			$stmt = "SELECT group_name,group_color,web_form_address,fronter_display,ingroup_script,get_call_launch,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_xfer_group,ingroup_recording_override,ingroup_rec_filename,default_group_alias,web_form_address_two,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,uniqueid_status_display,uniqueid_status_prefix,timer_action_destination,web_form_address_three,status_group_id,ingroup_script_two,browser_alert_sound,browser_alert_volume,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions from vicidial_inbound_groups where group_id='$VDADchannel_group';";
+			$stmt = "SELECT group_name,group_color,web_form_address,fronter_display,ingroup_script,get_call_launch,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_xfer_group,ingroup_recording_override,ingroup_rec_filename,default_group_alias,web_form_address_two,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,uniqueid_status_display,uniqueid_status_prefix,timer_action_destination,web_form_address_three,status_group_id,ingroup_script_two,browser_alert_sound,browser_alert_volume,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions,custom_six,custom_seven,custom_eight,custom_nine,custom_ten from vicidial_inbound_groups where group_id='$VDADchannel_group';";
 			if ($DB) {echo "$stmt\n";}
 			$rslt=mysql_to_mysqli($stmt, $link);
 				if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00468',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -14603,10 +14689,15 @@ if ($ACTION == 'LeaDSearcHSelecTUpdatE')
 				$ig_custom_four =					$row[34];
 				$ig_custom_five =					$row[35];
 				$ig_state_descriptions =			$row[36];
+				$ig_custom_six =					$row[37];
+				$ig_custom_seven=					$row[38];
+				$ig_custom_eight=					$row[39];
+				$ig_custom_nine=					$row[40];
+				$ig_custom_ten=						$row[41];
 
 				$status_group_gather_data = status_group_gather($row[27],'INGROUP');
 
-				$stmt = "SELECT campaign_script,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_group_alias,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,timer_action_destination,campaign_script_two,browser_alert_sound,browser_alert_volume,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions from vicidial_campaigns where campaign_id='$campaign';";
+				$stmt = "SELECT campaign_script,xferconf_a_dtmf,xferconf_a_number,xferconf_b_dtmf,xferconf_b_number,default_group_alias,timer_action,timer_action_message,timer_action_seconds,start_call_url,dispo_call_url,xferconf_c_number,xferconf_d_number,xferconf_e_number,timer_action_destination,campaign_script_two,browser_alert_sound,browser_alert_volume,custom_one,custom_two,custom_three,custom_four,custom_five,state_descriptions,custom_six,custom_seven,custom_eight,custom_nine,custom_ten from vicidial_campaigns where campaign_id='$campaign';";
 				if ($DB) {echo "$stmt\n";}
 				$rslt=mysql_to_mysqli($stmt, $link);
 					if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00469',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -14651,6 +14742,11 @@ if ($ACTION == 'LeaDSearcHSelecTUpdatE')
 						$camp_custom_three =			$row[20];
 						$camp_custom_four =				$row[21];
 						$camp_custom_five =				$row[22];
+						$camp_custom_six =				$row[23];
+						$camp_custom_seven=				$row[24];
+						$camp_custom_eight=				$row[25];
+						$camp_custom_nine=				$row[26];
+						$camp_custom_ten=				$row[27];
 						}
 					if ( (strlen($ig_state_descriptions) > 0) and (!preg_match("/---DISABLED---/",$ig_state_descriptions)) )
 						{$state_descriptions =		$ig_state_descriptions;}
@@ -15048,6 +15144,11 @@ if ($ACTION == 'LeaDSearcHSelecTUpdatE')
 			$LeaD_InfO .=	$ig_custom_three . "\n";
 			$LeaD_InfO .=	$ig_custom_four . "\n";
 			$LeaD_InfO .=	$ig_custom_five . "\n";
+			$LeaD_InfO .=	$ig_custom_six . "\n";
+			$LeaD_InfO .=	$ig_custom_seven . "\n";
+			$LeaD_InfO .=	$ig_custom_eight . "\n";
+			$LeaD_InfO .=	$ig_custom_nine . "\n";
+			$LeaD_InfO .=	$ig_custom_ten . "\n";
 			$LeaD_InfO .=	$state_color . "\n";
 			$LeaD_InfO .=	$state_name . "\n";
 
@@ -15143,7 +15244,7 @@ if ($ACTION == 'updateDISPO')
 		$VU_inbound_credits =			$row[6];
 		}
 
-	$stmt = "SELECT dispo_call_url,queuemetrics_callstatus_override,comments_dispo_screen,comments_callback_screen,vc.campaign_id,vc.custom_one,vc.custom_two,vc.custom_three,vc.custom_four,vc.custom_five,vc.campaign_id from vicidial_campaigns vc,vicidial_live_agents vla where vla.campaign_id=vc.campaign_id and vla.user='$user';";
+	$stmt = "SELECT dispo_call_url,queuemetrics_callstatus_override,comments_dispo_screen,comments_callback_screen,vc.campaign_id,vc.custom_one,vc.custom_two,vc.custom_three,vc.custom_four,vc.custom_five,vc.campaign_id,vc.custom_six,vc.custom_seven,vc.custom_eight,vc.custom_nine,vc.custom_ten from vicidial_campaigns vc,vicidial_live_agents vla where vla.campaign_id=vc.campaign_id and vla.user='$user';";
 	if ($non_latin > 0) {$rslt=mysql_to_mysqli("SET NAMES 'UTF8'", $link);}
 	if ($DB) {echo "$stmt\n";}
 	$rslt=mysql_to_mysqli($stmt, $link);
@@ -15163,6 +15264,11 @@ if ($ACTION == 'updateDISPO')
 		$camp_custom_four =						$row[8];
 		$camp_custom_five =						$row[9];
 		$campaign_id =							$row[10];
+		$camp_custom_six =						$row[11];
+		$camp_custom_seven=						$row[12];
+		$camp_custom_eight=						$row[13];
+		$camp_custom_nine=						$row[14];
+		$camp_custom_ten=						$row[15];
 		$DUentry_type = 'campaign';
 		}
 
@@ -15236,11 +15342,16 @@ if ($ACTION == 'updateDISPO')
 	$ig_custom_three='';
 	$ig_custom_four='';
 	$ig_custom_five='';
+	$ig_custom_six='';
+	$ig_custom_seven='';
+	$ig_custom_eight='';
+	$ig_custom_nine='';
+	$ig_custom_ten='';
 	if ($row[0] > 0)
 		{
 		$call_type='IN';
 
-		$stmt = "SELECT dispo_call_url,custom_one,custom_two,custom_three,custom_four,custom_five from vicidial_inbound_groups where group_id='$stage';";
+		$stmt = "SELECT dispo_call_url,custom_one,custom_two,custom_three,custom_four,custom_five,custom_six,custom_seven,custom_eight,custom_nine,custom_ten from vicidial_inbound_groups where group_id='$stage';";
 			if ($format=='debug') {echo "\n<!-- $stmt -->";}
 		$rslt=mysql_to_mysqli($stmt, $link);
 			if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00286',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -15253,6 +15364,11 @@ if ($ACTION == 'updateDISPO')
 			$ig_custom_three =	$row[3];
 			$ig_custom_four =	$row[4];
 			$ig_custom_five =	$row[5];
+			$ig_custom_six =	$row[6];
+			$ig_custom_seven=	$row[7];
+			$ig_custom_eight=	$row[8];
+			$ig_custom_nine=	$row[9];
+			$ig_custom_ten=		$row[10];
 			$DUcampaign_id = $stage;
 			$DUentry_type = 'ingroup';
 			}
@@ -17137,6 +17253,11 @@ if ($ACTION == 'updateDISPO')
 						if ( (preg_match("/^camp_custom_three$/i",$temp_df[0])) and ($camp_custom_three == $temp_df[1]) )	{$camp_custom_three = $temp_df[2];   $lm++;}
 						if ( (preg_match("/^camp_custom_four$/i",$temp_df[0])) and ($camp_custom_four == $temp_df[1]) )		{$camp_custom_four = $temp_df[2];   $lm++;}
 						if ( (preg_match("/^camp_custom_five$/i",$temp_df[0])) and ($camp_custom_five == $temp_df[1]) )		{$camp_custom_five = $temp_df[2];   $lm++;}
+						if ( (preg_match("/^camp_custom_six$/i",$temp_df[0])) and ($camp_custom_six == $temp_df[1]) )		{$camp_custom_six = $temp_df[2];   $lm++;}
+						if ( (preg_match("/^camp_custom_seven$/i",$temp_df[0])) and ($camp_custom_seven == $temp_df[1]) )		{$camp_custom_seven = $temp_df[2];   $lm++;}
+						if ( (preg_match("/^camp_custom_eight$/i",$temp_df[0])) and ($camp_custom_eight == $temp_df[1]) )	{$camp_custom_eight = $temp_df[2];   $lm++;}
+						if ( (preg_match("/^camp_custom_nine$/i",$temp_df[0])) and ($camp_custom_nine == $temp_df[1]) )		{$camp_custom_nine = $temp_df[2];   $lm++;}
+						if ( (preg_match("/^camp_custom_ten$/i",$temp_df[0])) and ($camp_custom_ten == $temp_df[1]) )		{$camp_custom_ten = $temp_df[2];   $lm++;}
 						if ( (preg_match("/^talk_time$/i",$temp_df[0])) and ($talk_time == $temp_df[1]) )					{$talk_time = $temp_df[2];   $lm++;}
 						if ( (preg_match("/^talk_time_ms$/i",$temp_df[0])) and ($talk_time_ms == $temp_df[1]) )				{$talk_time_ms = $temp_df[2];   $lm++;}
 						if ( (preg_match("/^talk_time_min$/i",$temp_df[0])) and ($talk_time_min == $temp_df[1]) )			{$talk_time_min = $temp_df[2];   $lm++;}
@@ -17164,6 +17285,11 @@ if ($ACTION == 'updateDISPO')
 						if ( (preg_match("/^ig_custom_three$/i",$temp_df[0])) and ($ig_custom_three == $temp_df[1]) )		{$ig_custom_three = $temp_df[2];   $lm++;}
 						if ( (preg_match("/^ig_custom_four$/i",$temp_df[0])) and ($ig_custom_four == $temp_df[1]) )			{$ig_custom_four = $temp_df[2];   $lm++;}
 						if ( (preg_match("/^ig_custom_five$/i",$temp_df[0])) and ($ig_custom_five == $temp_df[1]) )			{$ig_custom_five = $temp_df[2];   $lm++;}
+						if ( (preg_match("/^ig_custom_six$/i",$temp_df[0])) and ($ig_custom_six == $temp_df[1]) )			{$ig_custom_six = $temp_df[2];   $lm++;}
+						if ( (preg_match("/^ig_custom_seven$/i",$temp_df[0])) and ($ig_custom_seven == $temp_df[1]) )			{$ig_custom_seven = $temp_df[2];   $lm++;}
+						if ( (preg_match("/^ig_custom_eight$/i",$temp_df[0])) and ($ig_custom_eight == $temp_df[1]) )		{$ig_custom_eight = $temp_df[2];   $lm++;}
+						if ( (preg_match("/^ig_custom_nine$/i",$temp_df[0])) and ($ig_custom_nine == $temp_df[1]) )			{$ig_custom_nine = $temp_df[2];   $lm++;}
+						if ( (preg_match("/^ig_custom_ten$/i",$temp_df[0])) and ($ig_custom_ten == $temp_df[1]) )			{$ig_custom_ten = $temp_df[2];   $lm++;}
 						if ( (preg_match("/^agent_email$/i",$temp_df[0])) and ($agent_email == $temp_df[1]) )				{$agent_email = $temp_df[2];   $lm++;}
 						if ( (preg_match("/^callback_lead_status$/i",$temp_df[0])) and ($CallBackLeadStatus == $temp_df[1]) ) {$CallBackLeadStatus = $temp_df[2];   $lm++;}
 						if ( (preg_match("/^callback_datetime$/i",$temp_df[0])) and ($CallBackDatETimE == $temp_df[1]) )	{$CallBackDatETimE = $temp_df[2];   $lm++;}
@@ -17246,6 +17372,11 @@ if ($ACTION == 'updateDISPO')
 		$dispo_call_urlARY[$j] = preg_replace('/--A--camp_custom_three--B--/i',"$camp_custom_three",$dispo_call_urlARY[$j]);
 		$dispo_call_urlARY[$j] = preg_replace('/--A--camp_custom_four--B--/i',"$camp_custom_four",$dispo_call_urlARY[$j]);
 		$dispo_call_urlARY[$j] = preg_replace('/--A--camp_custom_five--B--/i',"$camp_custom_five",$dispo_call_urlARY[$j]);
+		$dispo_call_urlARY[$j] = preg_replace('/--A--camp_custom_six--B--/i',"$camp_custom_six",$dispo_call_urlARY[$j]);
+		$dispo_call_urlARY[$j] = preg_replace('/--A--camp_custom_seven--B--/i',"$camp_custom_seven",$dispo_call_urlARY[$j]);
+		$dispo_call_urlARY[$j] = preg_replace('/--A--camp_custom_eight--B--/i',"$camp_custom_eight",$dispo_call_urlARY[$j]);
+		$dispo_call_urlARY[$j] = preg_replace('/--A--camp_custom_nine--B--/i',"$camp_custom_nine",$dispo_call_urlARY[$j]);
+		$dispo_call_urlARY[$j] = preg_replace('/--A--camp_custom_ten--B--/i',"$camp_custom_ten",$dispo_call_urlARY[$j]);
 		$dispo_call_urlARY[$j] = preg_replace('/--A--talk_time--B--/i',"$talk_time",$dispo_call_urlARY[$j]);
 		$dispo_call_urlARY[$j] = preg_replace('/--A--talk_time_ms--B--/i',"$talk_time_ms",$dispo_call_urlARY[$j]);
 		$dispo_call_urlARY[$j] = preg_replace('/--A--talk_time_min--B--/i',"$talk_time_min",$dispo_call_urlARY[$j]);
@@ -17273,6 +17404,11 @@ if ($ACTION == 'updateDISPO')
 		$dispo_call_urlARY[$j] = preg_replace('/--A--ig_custom_three--B--/i',urlencode(trim($ig_custom_three)),$dispo_call_urlARY[$j]);
 		$dispo_call_urlARY[$j] = preg_replace('/--A--ig_custom_four--B--/i',urlencode(trim($ig_custom_four)),$dispo_call_urlARY[$j]);
 		$dispo_call_urlARY[$j] = preg_replace('/--A--ig_custom_five--B--/i',urlencode(trim($ig_custom_five)),$dispo_call_urlARY[$j]);
+		$dispo_call_urlARY[$j] = preg_replace('/--A--ig_custom_six--B--/i',urlencode(trim($ig_custom_six)),$dispo_call_urlARY[$j]);
+		$dispo_call_urlARY[$j] = preg_replace('/--A--ig_custom_seven--B--/i',urlencode(trim($ig_custom_seven)),$dispo_call_urlARY[$j]);
+		$dispo_call_urlARY[$j] = preg_replace('/--A--ig_custom_eight--B--/i',urlencode(trim($ig_custom_eight)),$dispo_call_urlARY[$j]);
+		$dispo_call_urlARY[$j] = preg_replace('/--A--ig_custom_nine--B--/i',urlencode(trim($ig_custom_nine)),$dispo_call_urlARY[$j]);
+		$dispo_call_urlARY[$j] = preg_replace('/--A--ig_custom_ten--B--/i',urlencode(trim($ig_custom_ten)),$dispo_call_urlARY[$j]);
 		$dispo_call_urlARY[$j] = preg_replace('/--A--agent_email--B--/i',urlencode(trim($agent_email)),$dispo_call_urlARY[$j]);
 		$dispo_call_urlARY[$j] = preg_replace('/--A--callback_lead_status--B--/i',urlencode(trim($CallBackLeadStatus)),$dispo_call_urlARY[$j]);
 		$dispo_call_urlARY[$j] = preg_replace('/--A--callback_datetime--B--/i',urlencode(trim($CallBackDatETimE)),$dispo_call_urlARY[$j]);
@@ -17508,7 +17644,7 @@ if ($ACTION == 'updateDISPO')
 ################################################################################
 if ($ACTION == 'DEADtriggerURL')
 	{
-	$stmt = "SELECT dead_trigger_url,vc.campaign_id,agent_log_id,custom_one,custom_two,custom_three,custom_four,custom_five from vicidial_campaigns vc,vicidial_live_agents vla where vla.campaign_id=vc.campaign_id and vla.user='$user';";
+	$stmt = "SELECT dead_trigger_url,vc.campaign_id,agent_log_id,custom_one,custom_two,custom_three,custom_four,custom_five,custom_six,custom_seven,custom_eight,custom_nine,custom_ten from vicidial_campaigns vc,vicidial_live_agents vla where vla.campaign_id=vc.campaign_id and vla.user='$user';";
 	if ($non_latin > 0) {$rslt=mysql_to_mysqli("SET NAMES 'UTF8'", $link);}
 	if ($DB) {echo "$stmt\n";}
 	$rslt=mysql_to_mysqli($stmt, $link);
@@ -17526,6 +17662,11 @@ if ($ACTION == 'DEADtriggerURL')
 		$camp_custom_three =					$row[5];
 		$camp_custom_four =						$row[6];
 		$camp_custom_five =						$row[7];
+		$camp_custom_six =						$row[8];
+		$camp_custom_seven=						$row[9];
+		$camp_custom_eight=						$row[10];
+		$camp_custom_nine=						$row[11];
+		$camp_custom_ten=						$row[12];
 		}
 
 	$user_group='';
@@ -17660,6 +17801,11 @@ if ($ACTION == 'DEADtriggerURL')
 		$ig_custom_three='';
 		$ig_custom_four='';
 		$ig_custom_five='';
+		$ig_custom_six='';
+		$ig_custom_seven='';
+		$ig_custom_eight='';
+		$ig_custom_nine='';
+		$ig_custom_ten='';
 
 		$stmt = "SELECT campaign_id from vicidial_closer_log where uniqueid='$uniqueid' order by call_date desc limit 1;";
 		if ($DB) {echo "$stmt\n";}
@@ -17671,7 +17817,7 @@ if ($ACTION == 'DEADtriggerURL')
 			$row=mysqli_fetch_row($rslt);
 			$temp_group_id	=	$row[0];
 
-			$stmt = "SELECT custom_one,custom_two,custom_three,custom_four,custom_five from vicidial_inbound_groups where group_id='$temp_group_id' limit 1;";
+			$stmt = "SELECT custom_one,custom_two,custom_three,custom_four,custom_five,custom_six,custom_seven,custom_eight,custom_nine,custom_ten from vicidial_inbound_groups where group_id='$temp_group_id' limit 1;";
 			if ($DB) {echo "$stmt\n";}
 			$rslt=mysql_to_mysqli($stmt, $link);
 				if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00913',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -17684,6 +17830,11 @@ if ($ACTION == 'DEADtriggerURL')
 				$ig_custom_three=	urlencode(trim($row[2]));
 				$ig_custom_four=	urlencode(trim($row[3]));
 				$ig_custom_five=	urlencode(trim($row[4]));
+				$ig_custom_six =	urlencode(trim($row[5]));
+				$ig_custom_seven =	urlencode(trim($row[6]));
+				$ig_custom_eight=	urlencode(trim($row[7]));
+				$ig_custom_nine=	urlencode(trim($row[8]));
+				$ig_custom_ten=		urlencode(trim($row[9]));
 				}
 			}
 		}
@@ -17834,6 +17985,11 @@ if ($ACTION == 'DEADtriggerURL')
 	$dead_trigger_url = preg_replace('/--A--camp_custom_three--B--/i',"$camp_custom_three",$dead_trigger_url);
 	$dead_trigger_url = preg_replace('/--A--camp_custom_four--B--/i',"$camp_custom_four",$dead_trigger_url);
 	$dead_trigger_url = preg_replace('/--A--camp_custom_five--B--/i',"$camp_custom_five",$dead_trigger_url);
+	$dead_trigger_url = preg_replace('/--A--camp_custom_six--B--/i',"$camp_custom_six",$dead_trigger_url);
+	$dead_trigger_url = preg_replace('/--A--camp_custom_seven--B--/i',"$camp_custom_seven",$dead_trigger_url);
+	$dead_trigger_url = preg_replace('/--A--camp_custom_eight--B--/i',"$camp_custom_eight",$dead_trigger_url);
+	$dead_trigger_url = preg_replace('/--A--camp_custom_nine--B--/i',"$camp_custom_nine",$dead_trigger_url);
+	$dead_trigger_url = preg_replace('/--A--camp_custom_ten--B--/i',"$camp_custom_ten",$dead_trigger_url);
 	$dead_trigger_url = preg_replace('/--A--dead_time--B--/i',"$dead_time",$dead_trigger_url);
 	$dead_trigger_url = preg_replace('/--A--talk_time--B--/i',"$talk_time",$dead_trigger_url);
 	$dead_trigger_url = preg_replace('/--A--talk_time_ms--B--/i',"$talk_time_ms",$dead_trigger_url);
@@ -17862,6 +18018,11 @@ if ($ACTION == 'DEADtriggerURL')
 	$dead_trigger_url = preg_replace('/--A--ig_custom_three--B--/i',urlencode(trim($ig_custom_three)),$dead_trigger_url);
 	$dead_trigger_url = preg_replace('/--A--ig_custom_four--B--/i',urlencode(trim($ig_custom_four)),$dead_trigger_url);
 	$dead_trigger_url = preg_replace('/--A--ig_custom_five--B--/i',urlencode(trim($ig_custom_five)),$dead_trigger_url);
+	$dead_trigger_url = preg_replace('/--A--ig_custom_six--B--/i',urlencode(trim($ig_custom_six)),$dead_trigger_url);
+	$dead_trigger_url = preg_replace('/--A--ig_custom_seven--B--/i',urlencode(trim($ig_custom_seven)),$dead_trigger_url);
+	$dead_trigger_url = preg_replace('/--A--ig_custom_eight--B--/i',urlencode(trim($ig_custom_eight)),$dead_trigger_url);
+	$dead_trigger_url = preg_replace('/--A--ig_custom_nine--B--/i',urlencode(trim($ig_custom_nine)),$dead_trigger_url);
+	$dead_trigger_url = preg_replace('/--A--ig_custom_ten--B--/i',urlencode(trim($ig_custom_ten)),$dead_trigger_url);
 	$dead_trigger_url = preg_replace('/--A--agent_email--B--/i',urlencode(trim($agent_email)),$dead_trigger_url);
 	$dead_trigger_url = preg_replace('/--A--callback_lead_status--B--/i',urlencode(trim($CallBackLeadStatus)),$dead_trigger_url);
 	$dead_trigger_url = preg_replace('/--A--callback_datetime--B--/i',urlencode(trim($CallBackDatETimE)),$dead_trigger_url);
@@ -18360,6 +18521,11 @@ if ($ACTION == 'TALKsecURL')
 		$talk_sec_urlARY[$j] = preg_replace('/--A--camp_custom_three--B--/i',"$camp_custom_three",$talk_sec_urlARY[$j]);
 		$talk_sec_urlARY[$j] = preg_replace('/--A--camp_custom_four--B--/i',"$camp_custom_four",$talk_sec_urlARY[$j]);
 		$talk_sec_urlARY[$j] = preg_replace('/--A--camp_custom_five--B--/i',"$camp_custom_five",$talk_sec_urlARY[$j]);
+		$talk_sec_urlARY[$j] = preg_replace('/--A--camp_custom_six--B--/i',"$camp_custom_six",$talk_sec_urlARY[$j]);
+		$talk_sec_urlARY[$j] = preg_replace('/--A--camp_custom_seven--B--/i',"$camp_custom_seven",$talk_sec_urlARY[$j]);
+		$talk_sec_urlARY[$j] = preg_replace('/--A--camp_custom_eight--B--/i',"$camp_custom_eight",$talk_sec_urlARY[$j]);
+		$talk_sec_urlARY[$j] = preg_replace('/--A--camp_custom_nine--B--/i',"$camp_custom_nine",$talk_sec_urlARY[$j]);
+		$talk_sec_urlARY[$j] = preg_replace('/--A--camp_custom_ten--B--/i',"$camp_custom_ten",$talk_sec_urlARY[$j]);
 		$talk_sec_urlARY[$j] = preg_replace('/--A--talk_time--B--/i',"$talk_time",$talk_sec_urlARY[$j]);
 		$talk_sec_urlARY[$j] = preg_replace('/--A--talk_time_ms--B--/i',"$talk_time_ms",$talk_sec_urlARY[$j]);
 		$talk_sec_urlARY[$j] = preg_replace('/--A--talk_time_min--B--/i',"$talk_time_min",$talk_sec_urlARY[$j]);
@@ -18387,6 +18553,11 @@ if ($ACTION == 'TALKsecURL')
 		$talk_sec_urlARY[$j] = preg_replace('/--A--ig_custom_three--B--/i',urlencode(trim($ig_custom_three)),$talk_sec_urlARY[$j]);
 		$talk_sec_urlARY[$j] = preg_replace('/--A--ig_custom_four--B--/i',urlencode(trim($ig_custom_four)),$talk_sec_urlARY[$j]);
 		$talk_sec_urlARY[$j] = preg_replace('/--A--ig_custom_five--B--/i',urlencode(trim($ig_custom_five)),$talk_sec_urlARY[$j]);
+		$talk_sec_urlARY[$j] = preg_replace('/--A--ig_custom_six--B--/i',urlencode(trim($ig_custom_six)),$talk_sec_urlARY[$j]);
+		$talk_sec_urlARY[$j] = preg_replace('/--A--ig_custom_seven--B--/i',urlencode(trim($ig_custom_seven)),$talk_sec_urlARY[$j]);
+		$talk_sec_urlARY[$j] = preg_replace('/--A--ig_custom_eight--B--/i',urlencode(trim($ig_custom_eight)),$talk_sec_urlARY[$j]);
+		$talk_sec_urlARY[$j] = preg_replace('/--A--ig_custom_nine--B--/i',urlencode(trim($ig_custom_nine)),$talk_sec_urlARY[$j]);
+		$talk_sec_urlARY[$j] = preg_replace('/--A--ig_custom_ten--B--/i',urlencode(trim($ig_custom_ten)),$talk_sec_urlARY[$j]);
 		$talk_sec_urlARY[$j] = preg_replace('/--A--agent_email--B--/i',urlencode(trim($agent_email)),$talk_sec_urlARY[$j]);
 		$talk_sec_urlARY[$j] = preg_replace('/--A--callback_lead_status--B--/i',urlencode(trim($CallBackLeadStatus)),$talk_sec_urlARY[$j]);
 		$talk_sec_urlARY[$j] = preg_replace('/--A--callback_datetime--B--/i',urlencode(trim($CallBackDatETimE)),$talk_sec_urlARY[$j]);
@@ -19313,7 +19484,7 @@ if ($ACTION == 'userLOGout')
 		##### send URL request if Pause Max URL is set and triggered
 		if ($pause_max_url_trigger > 0)
 			{
-			$stmt="SELECT pause_max_url,custom_one,custom_two,custom_three,custom_four,custom_five FROM vicidial_campaigns where campaign_id='$campaign';";
+			$stmt="SELECT pause_max_url,custom_one,custom_two,custom_three,custom_four,custom_five,custom_six,custom_seven,custom_eight,custom_nine,custom_ten FROM vicidial_campaigns where campaign_id='$campaign';";
 				if ($format=='debug') {echo "\n<!-- $stmt -->";}
 			$rslt=mysql_to_mysqli($stmt, $link);
 				if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00899',$user,$server_ip,$session_name,$one_mysql_log);}
@@ -19326,6 +19497,11 @@ if ($ACTION == 'userLOGout')
 				$camp_custom_three =	$row[3];
 				$camp_custom_four =		$row[4];
 				$camp_custom_five =		$row[5];
+				$camp_custom_six =		$row[6];
+				$camp_custom_seven=		$row[7];
+				$camp_custom_eight=		$row[8];
+				$camp_custom_nine=		$row[9];
+				$camp_custom_ten=		$row[10];
 				if ($format=='debug') {echo "\n<!-- $row[0] -->";}
 
 				if (strlen($pause_max_url) > 5)
@@ -19374,6 +19550,11 @@ if ($ACTION == 'userLOGout')
 					$pause_max_url = preg_replace('/--A--camp_custom_three--B--/i',"$camp_custom_three",$pause_max_url);
 					$pause_max_url = preg_replace('/--A--camp_custom_four--B--/i',"$camp_custom_four",$pause_max_url);
 					$pause_max_url = preg_replace('/--A--camp_custom_five--B--/i',"$camp_custom_five",$pause_max_url);
+					$pause_max_url = preg_replace('/--A--camp_custom_six--B--/i',"$camp_custom_six",$pause_max_url);
+					$pause_max_url = preg_replace('/--A--camp_custom_seven--B--/i',"$camp_custom_seven",$pause_max_url);
+					$pause_max_url = preg_replace('/--A--camp_custom_eight--B--/i',"$camp_custom_eight",$pause_max_url);
+					$pause_max_url = preg_replace('/--A--camp_custom_nine--B--/i',"$camp_custom_nine",$pause_max_url);
+					$pause_max_url = preg_replace('/--A--camp_custom_ten--B--/i',"$camp_custom_ten",$pause_max_url);
 					$pause_max_url = preg_replace('/--A--agent_log_id--B--/i',"$CALL_agent_log_id",$pause_max_url);
 					$pause_max_url = preg_replace('/--A--user_group--B--/i',urlencode(trim($user_group)),$pause_max_url);
 					$pause_max_url = preg_replace('/--A--agent_email--B--/i',urlencode(trim($agent_email)),$pause_max_url);
