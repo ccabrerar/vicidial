@@ -238,10 +238,11 @@
 # 261021-1827 - PHP 8.5 fix
 # 261101-1200 - Added users_list and agent_digital_stats_export functions, added channel option to agent_stats_export
 # 261204-1428 - Fix for extension variable, and adding phones
+# 261213-2337 - Input variable filter fix
 #
 
-$version = '2.14-213';
-$build = '261204-1428';
+$version = '2.14-214';
+$build = '261213-2337';
 $php_script='non_agent_api.php';
 $api_url_log = 0;
 $camp_lead_order_random=1;
@@ -1233,9 +1234,9 @@ if ($non_latin < 1)
 	$pass=preg_replace('/[^-_0-9a-zA-Z]/','',$pass);
 	$agent_user=preg_replace('/[^-_0-9a-zA-Z\,]/','',$agent_user);
 	$phone_number = preg_replace('/[^\,0-9]/','',$phone_number);
-	$vendor_lead_code = preg_replace('/;|#|\"/','',$vendor_lead_code);
+	$vendor_lead_code = preg_replace('/;|#|\"|\\\\/','',$vendor_lead_code);
 		$vendor_lead_code = preg_replace('/\+/',' ',$vendor_lead_code);
-	$source_id = preg_replace('/;|#|\"/','',$source_id);
+	$source_id = preg_replace('/;|#|\"|\\\\/','',$source_id);
 		$source_id = preg_replace('/\+/',' ',$source_id);
 	$title = preg_replace('/[^- \'\_\.0-9a-zA-Z]/','',$title);
 	$first_name = preg_replace('/[^- \'\+\_\.0-9a-zA-Z]/','',$first_name);
@@ -1396,9 +1397,9 @@ else
 	$pass=preg_replace('/[^-_0-9\p{L}]/u','',$pass);
 	$agent_user=preg_replace('/[^-_0-9\,\p{L}]/u','',$agent_user);
 	$phone_number = preg_replace('/[^\,0-9]/','',$phone_number);
-	$vendor_lead_code = preg_replace('/;|#|\"/','',$vendor_lead_code);
+	$vendor_lead_code = preg_replace('/;|#|\"|\\\\/','',$vendor_lead_code);
 		$vendor_lead_code = preg_replace('/\+/',' ',$vendor_lead_code);
-	$source_id = preg_replace('/;|#|\"/','',$source_id);
+	$source_id = preg_replace('/;|#|\"|\\\\/','',$source_id);
 		$source_id = preg_replace('/\+/',' ',$source_id);
 	$title = preg_replace('/[^- \'\_\.0-9\p{L}]/u','',$title);
 	$first_name = preg_replace('/[^- \'\+\_\.0-9\p{L}]/u','',$first_name);
