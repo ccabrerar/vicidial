@@ -2,7 +2,7 @@
 #
 # sheet2tab.pl - Convert spreadsheet to tab-delimited text file   version 2.12
 #
-# Copyright (C) 2016  Matt Florell & Michael Cargile <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell & Michael Cargile <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # Lead file conversion and scrubbing script.  This is the first stage in the lead loading process.
 #
@@ -35,6 +35,7 @@
 # 130619-2310 - Fixed missing XLSX perl module declaration
 # 150312-1547 - Allow for single quotes in vicidial_list data fields
 # 160102-0958 - Fix for special characters, issue #792
+# 261214-1137 - Fix for Excel values in scientific notation
 #
 
 # disable when not debugging
@@ -56,6 +57,12 @@ sub scrub_lead_field
 	
 	# replace tabs and newlines with spaces
 	$lead_field	=~ s/\n|\r|\t|\174/ /gi;
+
+	# fix scientific notation auto-correct
+	if ($lead_field=~/^\d\.\d+E\d+$/)
+		{
+		$lead_field=sprintf("%.20g", $lead_field);
+		}
 
 	return $lead_field;
 	}
