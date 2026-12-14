@@ -570,10 +570,11 @@
 # 260529-0914 - Added code to allow for AMDnotesBox
 # 261120-1858 - Fix for rare Stereo Call Recording issue
 # 261205-2140 - Added custom 6-10 for campaigns and in-groups
+# 261213-2311 - Killed sipsak functionality
 #
 
-$version = '2.14-463';
-$build = '261205-2140';
+$version = '2.14-464';
+$build = '261213-2311';
 $php_script = 'vdc_db_query.php';
 $mel=1;					# Mysql Error Log enabled = 1
 $mysql_log_count=10001;
@@ -19359,7 +19360,7 @@ if ($ACTION == 'userLOGout')
 				{
 				$extension = preg_replace("/\'|\"|\\\\|;/","",$extension);
 				$SIPSAK_message = 'LOGGED OUT';
-				passthru("/usr/local/bin/sipsak -M -O desktop -B \"$SIPSAK_message\" -r 5060 -s sip:$extension@$phone_ip > /dev/null");
+			#	passthru("/usr/local/bin/sipsak -M -O desktop -B \"$SIPSAK_message\" -r 5060 -s sip:$extension@$phone_ip > /dev/null");
 				}
 
 			if ($enable_queuemetrics_logging > 0)
@@ -19762,7 +19763,7 @@ if ($ACTION == 'PauseCodeSubmit')
 				{
 				$extension = preg_replace("/\'|\"|\\\\|;/","",$extension);
 				$SIPSAK_prefix = 'BK-';
-				passthru("/usr/local/bin/sipsak -M -O desktop -B \"$SIPSAK_prefix$status\" -r 5060 -s sip:$extension@$phone_ip > /dev/null");
+			#	passthru("/usr/local/bin/sipsak -M -O desktop -B \"$SIPSAK_prefix$status\" -r 5060 -s sip:$extension@$phone_ip > /dev/null");
 				}
 			if ($enable_queuemetrics_logging > 0)
 				{

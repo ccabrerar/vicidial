@@ -766,10 +766,11 @@
 # 261120-1859 - Fix for rare Stereo Call Recording issue
 # 261204-1442 - Allow phone_login with dashes and underscores
 # 261206-1910 - Added custom 6-10 for campaigns and in-groups
+# 261213-2305 - Killed sipsak functionality
 #
 
-$version = '2.14-732c';
-$build = '261206-1910';
+$version = '2.14-733c';
+$build = '261213-2305';
 $php_script = 'vicidial.php';
 $mel=1;					# Mysql Error Log enabled = 1
 $mysql_log_count=110;
@@ -5117,7 +5118,7 @@ else
 				$phone_ip = preg_replace("/\'|\"|\\\\|<|>|;/","",$phone_ip);
 				$SIPSAK_prefix = 'LIN-';
 				echo "<!-- sending login sipsak message: $SIPSAK_prefix$VD_campaign -->\n";
-				passthru("/usr/local/bin/sipsak -M -O desktop -B \"$SIPSAK_prefix$VD_campaign\" -r 5060 -s sip:$extension@$phone_ip > /dev/null");
+			#	passthru("/usr/local/bin/sipsak -M -O desktop -B \"$SIPSAK_prefix$VD_campaign\" -r 5060 -s sip:$extension@$phone_ip > /dev/null");
 				$SIqueryCID = "$SIPSAK_prefix$VD_campaign$DS$CIDdate";
 				}
 

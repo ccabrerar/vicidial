@@ -1,4 +1,4 @@
-AGENT MULTI-CAMPAIGN DIALING DOC	Started: 2020-08-24	Updated: 2022-05-24
+AGENT MULTI-CAMPAIGN DIALING DOC	Started: 2020-08-24	Updated: 2026-12-10
 
 NOTE: Requires VICIdial svn/trunk code revision 3284 or higher to work properly!!!
 
@@ -178,7 +178,7 @@ The following are instructions for how to set up a "SHARED_" set of campaigns:
 
 5. Set the following settings on the SHIPAGNT campaign:
 	Allow Inbound and Blended: Y
-	Dial Method: RATIO
+	Dial Method: SHARED_RATIO
 	Allow No-Hopper-Leads Logins: Y
 	Allowed Inbound Groups: select both "DROP_SHIP_ENG" & "DROP_SHIP_FRE"
 	* Do not assign any active lists to this campaign
