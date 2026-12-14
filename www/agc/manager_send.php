@@ -161,10 +161,11 @@
 # 250831-0839 - Added MonitorStereo/StopMonitorStereo functions
 # 251005-0935 - Added code for recording_dtmf_muting
 # 260302-1132 - Code updates for PHP8 compatibility
+# 261213-2306 - Killed sipsak functionality
 #
 
-$version = '2.14-108';
-$build = '260302-1132';
+$version = '2.14-109';
+$build = '261213-2306';
 $php_script = 'manager_send.php';
 $mel=1;					# Mysql Error Log enabled = 1
 $mysql_log_count=177;
@@ -677,7 +678,7 @@ if ($ACTION=="OriginateVDRelogin")
 		$phone_ip = preg_replace('/[^-\._0-9\p{L}]/u',"",$phone_ip);
 
 		print "<!-- sending login sipsak message: $SIPSAK_prefix$campaign -->\n";
-		passthru("/usr/local/bin/sipsak -M -O desktop -B \"$SIPSAK_prefix$campaign\" -r 5060 -s sip:$extension@$phone_ip > /dev/null");
+	#	passthru("/usr/local/bin/sipsak -M -O desktop -B \"$SIPSAK_prefix$campaign\" -r 5060 -s sip:$extension@$phone_ip > /dev/null");
 		$queryCID = "$SIPSAK_prefix$campaign$DS$CIDdate";
 	}
 	if ($conf_engine == "CONFBRIDGE") { $exten = "2$exten"; }
