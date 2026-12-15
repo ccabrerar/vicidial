@@ -1,4 +1,4 @@
-NON-AGENT API DOCUMENT           Started: 2008-07-24         Updated: 2026-11-02
+NON-AGENT API DOCUMENT           Started: 2008-07-24         Updated: 2026-12-14
 
 This document describes the functions of an API(Application Programming 
 Interface) for all functions NOT directly relating to the VICIDIAL Agent screen. 
@@ -243,6 +243,9 @@ Changes:
 260907-1808 - Added copy_phone function
 260925-1400 - Added vdc_agent_api_access requirement to all functions
 261028-1200 - Added users_list and agent_digital_stats_export functions, added channel option to agent_stats_export
+261204-1428 - Fix for extension variable, and adding phones
+261213-2337 - Input variable filter fix
+261214-2015 - Fix for blind_monitor target user permissions issue
 
 
 API Functions use the 'function' variable
@@ -366,13 +369,11 @@ http://server/vicidial/non_agent_api.php?source=test&user=6666&pass=1234&functio
 
 Example responses:
 SUCCESS: blind_monitor HAS BEEN LAUNCHED - 350a|010*010*010*017*350|8600051
-
 ERROR: blind_monitor INVALID PHONE LOGIN - 350q 
-
 ERROR: blind_monitor INVALID SESSION ID - 8602051 
-
 ERROR: blind_monitor USER DOES NOT HAVE PERMISSION TO BLIND MONITOR - 6666|0 
-
+ERROR: blind_monitor USER DOES NOT HAVE PERMISSION TO BLIND MONITOR THIS USER GROUP - 8600034|10.0.0.3|6666
+ERROR: blind_monitor USER DOES NOT HAVE PERMISSION TO BLIND MONITOR THIS CAMPAIGN - 8600034|10.0.0.3|6666
 ERROR: NO FUNCTION SPECIFIED
 
 
