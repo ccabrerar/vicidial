@@ -138,6 +138,7 @@ package AGIHandlers::VDAD_ALL_outbound;
 # 260805-1057 - Converted to a PM file for the FastAGIServer system
 # 260902-1606 - Fix for systems with overloaded Khomp servers
 # 261203-1033 - Fix for special characters in URL variables
+# 261215-1036 - Filter all input variables
 #
 
 our $fagi_channel = '';
@@ -172,6 +173,15 @@ sub run {
 	my $type		= $env->{'type'};
 	my $callerid	    = $env->{'callerid'};
 	my $calleridname	= $env->{'calleridname'};
+
+	$uniqueid =~ s/[^-\.\_0-9a-zA-Z]//gi;
+	$unique_id =~ s/[^-\.\_0-9a-zA-Z]//gi;
+	$priority =~ s/[^-\_0-9a-zA-Z]//gi;
+	$channel =~ s/[^-\/@;:\.\_0-9a-zA-Z]//gi;
+	$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$type =~ s/[^-\_0-9a-zA-Z]//gi;
+	$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
 
 	# check if the AGIARGS variable is set and if so use that
 	my $agi_arg_str =  $AGI->get_variable('AGIARGS');
