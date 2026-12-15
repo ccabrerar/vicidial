@@ -239,10 +239,11 @@
 # 261101-1200 - Added users_list and agent_digital_stats_export functions, added channel option to agent_stats_export
 # 261204-1428 - Fix for extension variable, and adding phones
 # 261213-2337 - Input variable filter fix
+# 261214-2015 - Fix for blind_monitor target user permissions issue
 #
 
-$version = '2.14-214';
-$build = '261213-2337';
+$version = '2.14-215';
+$build = '261214-2015';
 $php_script='non_agent_api.php';
 $api_url_log = 0;
 $camp_lead_order_random=1;
@@ -1063,7 +1064,7 @@ header ("Pragma: no-cache");                          // HTTP/1.0
 
 #############################################
 ##### START SYSTEM_SETTINGS LOOKUP #####
-$stmt = "SELECT use_non_latin,custom_fields_enabled,pass_hash_enabled,agent_whisper_enabled,active_modules,auto_dial_limit,enable_languages,language_method,admin_web_directory,sounds_web_server,allow_web_debug,enhanced_agent_monitoring,default_phone_registration_password,default_phone_login_password FROM system_settings;";
+$stmt = "SELECT use_non_latin,custom_fields_enabled,pass_hash_enabled,agent_whisper_enabled,active_modules,auto_dial_limit,enable_languages,language_method,admin_web_directory,sounds_web_server,allow_web_debug,enhanced_agent_monitoring,default_phone_registration_password,default_phone_login_password,enable_queuemetrics_logging FROM system_settings;";
 $rslt=mysql_to_mysqli($stmt, $link);
 $qm_conf_ct = mysqli_num_rows($rslt);
 if ($qm_conf_ct > 0)
@@ -1085,6 +1086,7 @@ if ($qm_conf_ct > 0)
 	$SSenhanced_agent_monitoring = $row[11];
 	$SSdefault_phone_registration_password = $row[12];
 	$SSdefault_phone_login_password = $row[13];
+	$SSenable_queuemetrics_logging = $row[14];
 	}
 if ($SSallow_web_debug < 1 || !isset($DB)) {$DB=0;}
 if ($SSallow_web_debug < 1 || !isset($DBX)) {$DBX=0;}
@@ -1681,16 +1683,30 @@ if ($auth_message == 'GOOD')
 
 if ($auth < 1)
 	{
-	if ( ($function == 'blind_monitor') and ($source == 'queuemetrics') and ($stage == 'MONITOR') )
+	$QM_user=0;
+	if ( ($function == 'blind_monitor') and ( ($source == 'queuemetrics') and ($SSenable_queuemetrics_logging > 0) ) and ($stage == 'MONITOR') )
 		{
-		$stmt="SELECT count(*) from vicidial_auto_calls where callerid='$pass';";
+		$stmt="SELECT count(*) from vicidial_users where user='queuemetrics' and active='Y' and user_level > 6 and api_allowed_functions LIKE \"% blind_monitor %\";";
 		$rslt=mysql_to_mysqli($stmt, $link);
 		if ($DB) {echo "$stmt\n";}
-		$monauth_to_check = mysqli_num_rows($rslt);
-		if ($monauth_to_check > 0)
+		$qmauth_to_check = mysqli_num_rows($rslt);
+		if ($qmauth_to_check > 0)
 			{
 			$rowvac=mysqli_fetch_row($rslt);
-			$auth =	$rowvac[0];
+			$QM_user =	$rowvac[0];
+			}
+
+		if ($QM_user > 0)
+			{
+			$stmt="SELECT count(*) from vicidial_auto_calls where callerid='$pass';";
+			$rslt=mysql_to_mysqli($stmt, $link);
+			if ($DB) {echo "$stmt\n";}
+			$monauth_to_check = mysqli_num_rows($rslt);
+			if ($monauth_to_check > 0)
+				{
+				$rowvac=mysqli_fetch_row($rslt);
+				$auth =	$rowvac[0];
+				}
 			}
 		}
 	}
@@ -2755,16 +2771,21 @@ if ($function == 'agent_ingroup_info')
 		$rslt=mysql_to_mysqli($stmt, $link);
 		$row=mysqli_fetch_row($rslt);
 		$allowed_user=$row[0];
-		if ( ($allowed_user < 1) and ($source != 'queuemetrics') )
+
+		$QM_user=0;
+		if ( ($source == 'queuemetrics') and ($SSenable_queuemetrics_logging > 0) )
 			{
-			$result = 'ERROR';
-			$result_reason = "agent_ingroup_info USER DOES NOT HAVE PERMISSION TO GET AGENT INFO";
-			echo "$result: $result_reason: |$user|$allowed_user|\n";
-			$data = "$allowed_user";
-			api_log($link,$api_logging,$api_script,$user,$agent_user,$function,$value,$result,$result_reason,$source,$data);
-			exit;
+			$stmt="SELECT count(*) from vicidial_users where user='queuemetrics' and active='Y' and user_level > 6 and api_allowed_functions LIKE \"% agent_ingroup_info %\";";
+			$rslt=mysql_to_mysqli($stmt, $link);
+			if ($DB) {echo "$stmt\n";}
+			$qmauth_to_check = mysqli_num_rows($rslt);
+			if ($qmauth_to_check > 0)
+				{
+				$rowvac=mysqli_fetch_row($rslt);
+				$QM_user =	$rowvac[0];
+				}
 			}
-		else
+		if ( ($allowed_user > 0) or ( ($source == 'queuemetrics') and ($QM_user > 0) ) )
 			{
 			$stmt="SELECT allowed_campaigns,admin_viewable_groups from vicidial_user_groups where user_group='$LOGuser_group';";
 			if ($DB>0) {echo "|$stmt|\n";}
@@ -3045,6 +3066,15 @@ if ($function == 'agent_ingroup_info')
 					api_log($link,$api_logging,$api_script,$user,$agent_user,$function,$value,$result,$result_reason,$source,$data);
 					}
 				}
+			}
+		else
+			{
+			$result = 'ERROR';
+			$result_reason = "agent_ingroup_info USER DOES NOT HAVE PERMISSION TO GET AGENT INFO";
+			echo "$result: $result_reason: |$user|$allowed_user|\n";
+			$data = "$allowed_user";
+			api_log($link,$api_logging,$api_script,$user,$agent_user,$function,$value,$result,$result_reason,$source,$data);
+			exit;
 			}
 		}
 	exit;
@@ -4121,16 +4151,73 @@ if ($function == 'blind_monitor')
 						while (strlen($PADuser) > 8) {$PADuser = substr("$PADuser", 0, -1);}
 					$BMquery = "$cid_prefix$StarTtime$PADuser";
 
-					$stmt = "SELECT user,lead_id,campaign_id,status FROM vicidial_live_agents where conf_exten='$session_id' and server_ip='$server_ip';";
+					$stmt="SELECT allowed_campaigns,admin_viewable_groups from vicidial_user_groups where user_group='$LOGuser_group';";
+					if ($DB>0) {echo "|$stmt|\n";}
 					$rslt=mysql_to_mysqli($stmt, $link);
-					$qm_conf_ct = mysqli_num_rows($rslt);
-					if ($qm_conf_ct > 0)
+					$row=mysqli_fetch_row($rslt);
+					$LOGallowed_campaigns =			$row[0];
+					$LOGadmin_viewable_groups =		$row[1];
+
+					$LOGadmin_viewable_groupsSQL='';
+					$whereLOGadmin_viewable_groupsSQL='';
+					if ( (!preg_match('/\-\-ALL\-\-/i',$LOGadmin_viewable_groups)) and (strlen($LOGadmin_viewable_groups) > 3) )
+						{
+						$rawLOGadmin_viewable_groupsSQL = preg_replace("/ -/",'',$LOGadmin_viewable_groups);
+						$rawLOGadmin_viewable_groupsSQL = preg_replace("/ /","','",$rawLOGadmin_viewable_groupsSQL);
+						$LOGadmin_viewable_groupsSQL = "and user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
+						$whereLOGadmin_viewable_groupsSQL = "where user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
+						}
+					$LOGallowed_campaignsSQL='';
+					$whereLOGallowed_campaignsSQL='';
+					if ( (!preg_match('/\-ALL/i', $LOGallowed_campaigns)) )
+						{
+						$rawLOGallowed_campaignsSQL = preg_replace("/ -/",'',$LOGallowed_campaigns);
+						$rawLOGallowed_campaignsSQL = preg_replace("/ /","','",$rawLOGallowed_campaignsSQL);
+						$LOGallowed_campaignsSQL = "and campaign_id IN('$rawLOGallowed_campaignsSQL')";
+						$whereLOGallowed_campaignsSQL = "where campaign_id IN('$rawLOGallowed_campaignsSQL')";
+						}
+
+					$AGENTuser='';
+					$stmt = "SELECT user,lead_id,campaign_id,status FROM vicidial_live_agents where conf_exten='$session_id' and server_ip='$server_ip' $LOGallowed_campaignsSQL;";
+					$rslt=mysql_to_mysqli($stmt, $link);
+					$vla_conf_ct = mysqli_num_rows($rslt);
+					if ($vla_conf_ct > 0)
 						{
 						$row=mysqli_fetch_row($rslt);
 						$AGENTuser =		$row[0];
 						$AGENTlead_id =		$row[1];
 						$AGENTcampaign =	$row[2];
 						$AGENTstatus =		$row[3];
+						}
+
+					if (strlen($AGENTuser) < 1)
+						{
+						$result = 'ERROR';
+						$result_reason = "blind_monitor USER DOES NOT HAVE PERMISSION TO BLIND MONITOR THIS CAMPAIGN";
+						echo "$result: $result_reason - $session_id|$server_ip|$user\n";
+						$data = "$session_id";
+						api_log($link,$api_logging,$api_script,$user,$agent_user,$function,$value,$result,$result_reason,$source,$data);
+						exit;
+						}
+
+					$AGENTuser_group='';
+					$stmt = "SELECT user_group FROM vicidial_users where user='$AGENTuser' $LOGadmin_viewable_groupsSQL;";
+					$rslt=mysql_to_mysqli($stmt, $link);
+					$vu_ct = mysqli_num_rows($rslt);
+					if ($vu_ct > 0)
+						{
+						$row=mysqli_fetch_row($rslt);
+						$AGENTuser_group =		$row[0];
+						}
+
+					if (strlen($AGENTuser_group) < 1)
+						{
+						$result = 'ERROR';
+						$result_reason = "blind_monitor USER DOES NOT HAVE PERMISSION TO BLIND MONITOR THIS USER GROUP";
+						echo "$result: $result_reason - $session_id|$server_ip|$user\n";
+						$data = "$session_id";
+						api_log($link,$api_logging,$api_script,$user,$agent_user,$function,$value,$result,$result_reason,$source,$data);
+						exit;
 						}
 
 					# $variable = "Variable: __monitorsession=$session_id";
