@@ -82,8 +82,11 @@ package AGIHandlers::VD_amd;
 # 260620-1430 - Added amd_status_map feature
 # 260806-1118 - Converted to a PM file for the FastAGIServer system
 # 260917-1529 - Fix for calls with improper calleridname
+# 261215-1031 - Filter all input variables
+#
+
 our $script = 'VD_amd.pm';
-our $build = '260917-1529';
+our $build = '261215-1031';
 our $fagi_channel = '';
 our $AGI = '';
 
@@ -116,6 +119,15 @@ sub run {
 	my $type		= $env->{'type'};
 	my $callerid	    = $env->{'callerid'};
 	my $calleridname	= $env->{'calleridname'};
+
+	$uniqueid =~ s/[^-\.\_0-9a-zA-Z]//gi;
+	$unique_id =~ s/[^-\.\_0-9a-zA-Z]//gi;
+	$priority =~ s/[^-\_0-9a-zA-Z]//gi;
+	$channel =~ s/[^-\/@;:\.\_0-9a-zA-Z]//gi;
+	$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$type =~ s/[^-\_0-9a-zA-Z]//gi;
+	$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
 
 	$fagi_channel = $channel;
 

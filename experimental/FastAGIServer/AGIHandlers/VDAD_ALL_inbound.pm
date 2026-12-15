@@ -282,10 +282,11 @@ package AGIHandlers::VDAD_ALL_inbound;
 # 260403-2249 - Added vicidial_max_inbound_cache logging
 # 260729-0102 - Added address2 variable population
 # 261203-1034 - Fix for special characters in URL variables, fix for hangup detection
+# 261215-1035 - Filter all input variables
 #
 
 our $script = 'VDAD_ALL_inbound.pm';
-our $build = '261203-1034';
+our $build = '261215-1035';
 our $fagi_channel = '';
 our $AGI = '';
 
@@ -317,6 +318,15 @@ sub run {
 	my $type		= $env->{'type'};
 	my $callerid	    = $env->{'callerid'};
 	my $calleridname	= $env->{'calleridname'};
+
+	$uniqueid =~ s/[^-\.\_0-9a-zA-Z]//gi;
+	$unique_id =~ s/[^-\.\_0-9a-zA-Z]//gi;
+	$priority =~ s/[^-\_0-9a-zA-Z]//gi;
+	$channel =~ s/[^-\/@;:\.\_0-9a-zA-Z]//gi;
+	$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$type =~ s/[^-\_0-9a-zA-Z]//gi;
+	$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
 
 	$fagi_channel = $channel;
 

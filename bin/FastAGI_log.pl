@@ -109,6 +109,7 @@
 # 260515-1936 - Added internal logging
 # 260902-1608 - Fix for systems with overloaded Khomp servers
 # 261127-1524 - Fix for special characters in URL variables
+# 261215-0942 - Filter all input variables
 #
 
 # defaults for PreFork
@@ -386,6 +387,7 @@ sub process_request
 		if (/^agi_extension\:\s+(.*)$/)		{$extension = $1;}
 		if (/^agi_type\:\s+(.*)$/)			{$type = $1;}
 		if (/^agi_request\:\s+(.*)$/)		{$request = $1;}
+		$request =~ s/\'|\"|\\\\|\\\|\\//gi;
 		if ( ($request =~ /--fullCID--/i) && (!$fullCID) )
 			{
 			$fullCID=1;
@@ -441,6 +443,11 @@ sub process_request
 	$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
 	$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
 	$agi_called_ext = $extension;
+	$uniqueid =~ s/[^-\.\_0-9a-zA-Z]//gi;
+	$unique_id =~ s/[^-\.\_0-9a-zA-Z]//gi;
+	$channel =~ s/[^-\/@;:\.\_0-9a-zA-Z]//gi;
+	$type =~ s/[^-\_0-9a-zA-Z]//gi;
+	$priority =~ s/[^-\_0-9a-zA-Z]//gi;
 
 	if ($AGILOG) 
 		{
