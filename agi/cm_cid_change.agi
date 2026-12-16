@@ -143,9 +143,9 @@ while(<STDIN>)
 	if (/^agi_type\:\s+(.*)$/)			{$type = $1;}
 	if (/^agi_callerid\:\s+(.*)$/)		{$callerid = $1;}
 	if (/^agi_calleridname\:\s+(.*)$/)	{$calleridname = $1;}
-	$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-	$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-	$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$callerid =~ s/\'|\\|;//gi;
+	$calleridname =~ s/\'|\\|;//gi;
+	$extension =~ s/\'|\"|\\|;//gi;
 
 	if ( ($callerid =~ /\".*\"/) && ( (!$calleridname) or ($calleridname =~ /unknown/) ) )
 		{

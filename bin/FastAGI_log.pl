@@ -110,6 +110,7 @@
 # 260902-1608 - Fix for systems with overloaded Khomp servers
 # 261127-1524 - Fix for special characters in URL variables
 # 261215-0942 - Filter all input variables
+# 261215-2108 - Regex fix, and bind the server to 127.0.0.1 only
 #
 
 # defaults for PreFork
@@ -387,7 +388,7 @@ sub process_request
 		if (/^agi_extension\:\s+(.*)$/)		{$extension = $1;}
 		if (/^agi_type\:\s+(.*)$/)			{$type = $1;}
 		if (/^agi_request\:\s+(.*)$/)		{$request = $1;}
-		$request =~ s/\'|\"|\\\\|\\\|\\//gi;
+		$request =~ s/\'|\"|\\//gi;
 		if ( ($request =~ /--fullCID--/i) && (!$fullCID) )
 			{
 			$fullCID=1;
@@ -439,9 +440,9 @@ sub process_request
 			$calleridname = $callerid;
 			}
 		}
-	$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-	$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-	$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$callerid =~ s/\'|\\|;//gi;
+	$calleridname =~ s/\'|\\|;//gi;
+	$extension =~ s/\'|\"|\\|;//gi;
 	$agi_called_ext = $extension;
 	$uniqueid =~ s/[^-\.\_0-9a-zA-Z]//gi;
 	$unique_id =~ s/[^-\.\_0-9a-zA-Z]//gi;
@@ -2812,6 +2813,7 @@ sub process_request
 
 
 VDfastAGI->run(
+                host=>'127.0.0.1',
 				port=>4577,
 				user=>'root',
 				group=>'root',

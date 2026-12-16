@@ -323,10 +323,10 @@ sub run {
 	$unique_id =~ s/[^-\.\_0-9a-zA-Z]//gi;
 	$priority =~ s/[^-\_0-9a-zA-Z]//gi;
 	$channel =~ s/[^-\/@;:\.\_0-9a-zA-Z]//gi;
-	$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$extension =~ s/\'|\"|\\|;//gi;
 	$type =~ s/[^-\_0-9a-zA-Z]//gi;
-	$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-	$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$callerid =~ s/\'|\\|;//gi;
+	$calleridname =~ s/\'|\\|;//gi;
 
 	$fagi_channel = $channel;
 
@@ -582,9 +582,9 @@ sub run {
 		$agi_string = "AGIARGS Variable = $agi_arg_str\n"; &agi_output;
 	}
 	
-	$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-	$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-	$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$callerid =~ s/\'|\\|;//gi;
+	$calleridname =~ s/\'|\\|;//gi;
+	$extension =~ s/\'|\"|\\|;//gi;
 
 	if ($calleridname =~ /^V\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d|^Y\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d/)
 		{$callerid = $calleridname;}
@@ -1433,7 +1433,7 @@ sub run {
 	$state = $AGI->get_variable('state');
 	if (length($state) > 0)
 		{
-		$state =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+		$state =~ s/\'|\"|\\|;//gi;
 		$INSERTstateSQLa=',state';
 		$INSERTstateSQLb=",'$state'";
 		}
@@ -1442,7 +1442,7 @@ sub run {
 	$postal_code = $AGI->get_variable('postal_code');
 	if (length($postal_code) > 0)
 		{
-		$postal_code =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+		$postal_code =~ s/\'|\"|\\|;//gi;
 		$INSERTpostal_codeSQLa=',postal_code';
 		$INSERTpostal_codeSQLb=",'$postal_code'";
 		}
@@ -1450,7 +1450,7 @@ sub run {
 	$source_id = $AGI->get_variable('source_id');
 	if (length($source_id) > 0)
 		{
-		$source_id =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+		$source_id =~ s/\'|\"|\\|;//gi;
 		}
 	else
 		{
@@ -1488,7 +1488,7 @@ sub run {
 		$sthA->finish();
 		if (length($state) > 0)
 			{
-			$state =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+			$state =~ s/\'|\"|\\|;//gi;
 			$INSERTstateSQLa=',state';
 			$INSERTstateSQLb=",'$state'";
 			if ($populate_state_areacode =~ /OVERWRITE_ALWAYS/) 

@@ -534,9 +534,9 @@ while(<STDIN>)
 	if (/^agi_callerid\:\s+(.*)$/)		{$callerid = $1;}
 	if (/^agi_calleridname\:\s+(.*)$/)	{$calleridname = $1;}
 	}
-$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+$callerid =~ s/\'|\\|;//gi;
+$calleridname =~ s/\'|\\|;//gi;
+$extension =~ s/\'|\"|\\|;//gi;
 
 if ($calleridname =~ /^V\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d|^Y\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d/)
 	{$callerid = $calleridname;}
@@ -1368,7 +1368,7 @@ $INSERTstateSQLa='';   $INSERTstateSQLb='';
 $state = $AGI->get_variable('state');
 if (length($state) > 0)
 	{
-	$state =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$state =~ s/\'|\"|\\|;//gi;
 	$INSERTstateSQLa=',state';
 	$INSERTstateSQLb=",'$state'";
 	}
@@ -1376,14 +1376,14 @@ $INSERTpostal_codeSQLa='';   $INSERTpostal_codeSQLb='';
 $postal_code = $AGI->get_variable('postal_code');
 if (length($postal_code) > 0)
 	{
-	$postal_code =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$postal_code =~ s/\'|\"|\\|;//gi;
 	$INSERTpostal_codeSQLa=',postal_code';
 	$INSERTpostal_codeSQLb=",'$postal_code'";
 	}
 $source_id = $AGI->get_variable('source_id');
 if (length($source_id) > 0)
 	{
-	$source_id =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$source_id =~ s/\'|\"|\\|;//gi;
 	}
 else
 	{
@@ -1430,7 +1430,7 @@ if ($populate_state_areacode =~ /NEW_LEAD_ONLY|OVERWRITE_ALWAYS/)
 	$sthA->finish();
 	if (length($state) > 0)
 		{
-		$state =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+		$state =~ s/\'|\"|\\|;//gi;
 		$INSERTstateSQLa=',state';
 		$INSERTstateSQLb=",'$state'";
 		if ($populate_state_areacode =~ /OVERWRITE_ALWAYS/) 
