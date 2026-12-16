@@ -200,9 +200,9 @@ foreach $i (sort keys %AGI)
 	if ($AGILOG) {$agi_string = " -- $i = $AGI{$i}";   &agi_output;}
 	}
 
-$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+$callerid =~ s/\'|\\|;//gi;
+$calleridname =~ s/\'|\\|;//gi;
+$extension =~ s/\'|\"|\\|;//gi;
 
 if ($AGILOG) {$agi_string = "AGI Variables: |$unique_id|$channel|$extension|$type|$callerid|     |$hm|$container_id|";   &agi_output;}
 

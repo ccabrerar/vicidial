@@ -124,10 +124,10 @@ sub run {
 	$unique_id =~ s/[^-\.\_0-9a-zA-Z]//gi;
 	$priority =~ s/[^-\_0-9a-zA-Z]//gi;
 	$channel =~ s/[^-\/@;:\.\_0-9a-zA-Z]//gi;
-	$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$extension =~ s/\'|\"|\\|;//gi;
 	$type =~ s/[^-\_0-9a-zA-Z]//gi;
-	$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-	$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$callerid =~ s/\'|\\|;//gi;
+	$calleridname =~ s/\'|\\|;//gi;
 
 	$fagi_channel = $channel;
 
@@ -337,10 +337,10 @@ sub run {
 	$AMDSTATS =	$AGI->get_variable(AMDSTATS);
 	$AMDMINLEN = $AGI->get_variable(AMDMINLEN);
 	# sanitize dialplan variables
-	$AMDSTATUS =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;|\r|\n//gi;
-	$AMDCAUSE =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;|\r|\n//gi;
-	$AMDSTATS =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;|\r|\n//gi;
-	$AMDMINLEN =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;|\r|\n//gi;
+	$AMDSTATUS =~ s/\'|\"|\\|;|\r|\n//gi;
+	$AMDCAUSE =~ s/\'|\"|\\|;|\r|\n//gi;
+	$AMDSTATS =~ s/\'|\"|\\|;|\r|\n//gi;
+	$AMDMINLEN =~ s/\'|\"|\\|;|\r|\n//gi;
 
 	$AMDRESPONSE = $AMDCAUSE;
 	$AMDRESPONSE =~ s/-.*//gi;

@@ -221,9 +221,9 @@ $calleridname =~ s/unknown|\'//gi;
 if ( (!$callerid) or ($callerid =~ /unknown/) )
 	{$callerid = $calleridname;}
 
-$callerid =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-$calleridname =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+$callerid =~ s/\'|\"|\\|;//gi;
+$calleridname =~ s/\'|\"|\\|;//gi;
+$extension =~ s/\'|\"|\\|;//gi;
 
 $VICIrecGatewayID = $AGI->get_variable('VICIrecGatewayID');
 $VICIrecGatewayID =~ s/[^0-9a-zA-Z]//gi;

@@ -218,9 +218,9 @@ foreach $i (sort keys %AGI)
 	if ($AGILOG) {$agi_string = " -- $i = $AGI{$i}";   &agi_output;}
 	}
 
-$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+$callerid =~ s/\'|\\|;//gi;
+$calleridname =~ s/\'|\\|;//gi;
+$extension =~ s/\'|\"|\\|;//gi;
 
 if ($calleridname =~ /^V\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d|^Y\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d|^M\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d|^DC\d\d\d\d\d\dW\d\d\d\d\d\d\d\d\d\dW/)
 	{

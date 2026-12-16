@@ -153,9 +153,9 @@ while(<STDIN>)
 	if (/^agi_type\:\s+(.*)$/)			{$type = $1;}
 	if (/^agi_callerid\:\s+(.*)$/)		{$callerid = $1;}
 	if (/^agi_calleridname\:\s+(.*)$/)	{$calleridname = $1;}
-	$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-	$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-	$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$callerid =~ s/\'|\\|;//gi;
+	$calleridname =~ s/\'|\\|;//gi;
+	$extension =~ s/\'|\"|\\|;//gi;
 
 	if ( ($callerid =~ /\".*\"/) && ( (!$calleridname) or ($calleridname =~ /unknown/) ) )
 		{
@@ -186,7 +186,7 @@ if ($AGILOG) {$agi_string = "AGI Variables: |$unique_id|$channel|$extension|$typ
 
 if (length($cid_override) > 4) 
 	{$phone_number = $cid_override;}
-$phone_number =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+$phone_number =~ s/\'|\"|\\|;//gi;
 
 
 # if campaign is used and selected for search, find the lists in the campaign

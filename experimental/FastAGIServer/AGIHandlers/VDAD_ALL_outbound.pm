@@ -178,10 +178,10 @@ sub run {
 	$unique_id =~ s/[^-\.\_0-9a-zA-Z]//gi;
 	$priority =~ s/[^-\_0-9a-zA-Z]//gi;
 	$channel =~ s/[^-\/@;:\.\_0-9a-zA-Z]//gi;
-	$extension =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$extension =~ s/\'|\"|\\|;//gi;
 	$type =~ s/[^-\_0-9a-zA-Z]//gi;
-	$callerid =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
-	$calleridname =~ s/\'|\\\\|\\\|\\|\\;|\\\;|\;|;//gi;
+	$callerid =~ s/\'|\\|;//gi;
+	$calleridname =~ s/\'|\\|;//gi;
 
 	# check if the AGIARGS variable is set and if so use that
 	my $agi_arg_str =  $AGI->get_variable('AGIARGS');
