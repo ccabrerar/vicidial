@@ -101,7 +101,9 @@ if (file_exists('options.php'))
 header ("Content-type: text/html; charset=utf-8");
 header ("Cache-Control: no-cache, must-revalidate");  // HTTP/1.1
 header ("Pragma: no-cache");                          // HTTP/1.0
-$alt_display_enabled=1; $user="6666";
+
+#$alt_display_enabled=1; $user="6666";
+
 if ($alt_display_enabled < 1)
 	{
 	$user = preg_replace('/[^-_0-9\p{L}]/u','',$user);

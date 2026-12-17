@@ -1,4 +1,4 @@
-VICIDIAL and QueueMetrics				UPDATED: 2026-12-14
+VICIDIAL and QueueMetrics				UPDATED: 2026-12-16
 
 
 WARNING: As of QueueMetrics version 21 (April 2021) and VICIdial version 2.14-854a, VICIdial no longer actively supports newer QueueMetrics versions’ newer features, and we no longer test functionality against QueueMetrics.
@@ -31,6 +31,8 @@ As of 2010-03-09, queuemetrics_loginout system settings option was added to allo
 As of 2021-05-24, We added a "-qm-qa-duplicate-check" flag to the AST_cleanup_agent_log.pl script to check for and remove qa_data duplicate entries
 
 As of 2026-12-14, for QueueMetrics live agent monitoring to work, you will need a user named 'queuemetrics' with permissions to monitor agents for the functionality to work: (agent_ingroup_info, blind_monitor).
+
+As of 2026-12-16, for QueueMetrics recording monitoring to work, you will need to copy the "xml_rpc_audio_server_vicidial.php" file from sxtras to the vicidial web directory.
 
 NOTE: having a large number of calls in queue can lead to significant load issues on the QM database server
 
