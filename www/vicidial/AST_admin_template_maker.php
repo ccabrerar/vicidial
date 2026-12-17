@@ -21,6 +21,7 @@
 # 220222-1100 - Added allow_web_debug system setting
 # 240801-1130 - Code updates for PHP8 compatibility
 # 260420-1522 - More code updates for PHP8 compatibility, Changed lead loader link to fifth gen
+# 261217-1030 - Security fix
 #
 
 require("dbconnect_mysqli.php");
@@ -138,28 +139,6 @@ else
 	$PHP_AUTH_PW = preg_replace('/[^-_0-9\p{L}]/u', '', $PHP_AUTH_PW);
 	}
 
-if ($submit_edited_template)
-	{
-	$upd_stmt="update vicidial_custom_leadloader_templates set template_name='$template_name', template_description='$template_description', standard_variables='$edit_standard_fields_layout', custom_variables='$edit_custom_fields_layout' where template_id='$template_id' limit 1";
-	$upd_rslt=mysql_to_mysqli($upd_stmt, $link);
-	if (mysqli_affected_rows($link)>0) 
-		{
-		$success_msg=_QXZ("TEMPLATE UPDATED");
-		if (!$edit_custom_fields_layout) 
-			{
-			$success_msg.="<BR/>**"._QXZ("NO CUSTOM FIELDS ASSIGNED")."**";
-			}
-		}
-	else 
-		{
-		$errno = mysqli_errno($link);
-		if ($errno > 0)
-			{$error = mysqli_error($link);}
-		$error_msg=_QXZ("TEMPLATE UPDATE FAILED")."<br>\n$errno - $error<br>\n[$upd_stmt]";
-		}
-	}
-
-
 $STARTtime = date("U");
 $TODAY = date("Y-m-d");
 $NOW_TIME = date("Y-m-d H:i:s");
@@ -201,6 +180,27 @@ if ($auth < 1)
 	Header("HTTP/1.0 401 Unauthorized");
 	echo "$VDdisplayMESSAGE: |$PHP_AUTH_USER|$PHP_AUTH_PW|$auth_message|\n";
 	exit;
+	}
+
+if ($submit_edited_template)
+	{
+	$upd_stmt="update vicidial_custom_leadloader_templates set template_name='$template_name', template_description='$template_description', standard_variables='$edit_standard_fields_layout', custom_variables='$edit_custom_fields_layout' where template_id='$template_id' limit 1";
+	$upd_rslt=mysql_to_mysqli($upd_stmt, $link);
+	if (mysqli_affected_rows($link)>0) 
+		{
+		$success_msg=_QXZ("TEMPLATE UPDATED");
+		if (!$edit_custom_fields_layout) 
+			{
+			$success_msg.="<BR/>**"._QXZ("NO CUSTOM FIELDS ASSIGNED")."**";
+			}
+		}
+	else 
+		{
+		$errno = mysqli_errno($link);
+		if ($errno > 0)
+			{$error = mysqli_error($link);}
+		$error_msg=_QXZ("TEMPLATE UPDATE FAILED")."<br>\n$errno - $error<br>\n[$upd_stmt]";
+		}
 	}
 
 $stmt="SELECT load_leads,user_group from vicidial_users where user='$PHP_AUTH_USER';";
