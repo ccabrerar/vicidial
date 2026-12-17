@@ -4,8 +4,8 @@
 # 
 # NOTE: this script is to be used with the Park Call IVR feature in campaigns. 
 # The purpose of this script is to allow the agent to park a call on this IVR 
-# and have the customer enter in sensitive numbers. This script should not 
-# require any modification to work.
+# and have the customer enter in sensitive numbers. This script should only 
+# require minimal modification to work(auth_user,auth_pass).
 #
 # Defined in the Park Call AGI IVR field of a campaign, this script will ask
 # customer for their ID and then populate it in the custom fiels defined in the 
@@ -29,6 +29,7 @@
 # park_call_IVR_cf_collect.agi,en---please_enter_id_number---you-entered---confirm_id_number---auth-thankyou---buzz---2---outside-transfer---TEST_IN---test2
 #
 # NOTE: For Asterisk 1.4, use a pipe instead of a comma in the Park Call AGI IVR field
+# NOTE: you need to fill in the auth_user and auth_pass below with an active user in the system
 #
 # Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
@@ -36,9 +37,12 @@
 # 150814-1119 - First build based on park_call_IVR_example.agi script
 # 201002-1538 - Allowed for secure sounds_web_server setting
 # 261203-1029 - Fix for special characters in URL variables
+# 261216-2248 - Added $auth_user, $auth_pass requirements
 #
 
 $script = 'park_call_IVR_cf_collect.agi';
+$auth_user = '';
+$auth_pass = '';
 
 ($sec,$min,$hour,$mday,$mon,$year,$wday,$yday,$isdst) = localtime(time);
 $year = ($year + 1900);
@@ -358,7 +362,7 @@ if ($VACcount > 0)
 				}
 
 			### URL to be sent to populate the custom field value that was collected from the customer
-			$parse_url = "$sounds_web_server_URL_prefix/agc/update_cf_ivr.php\?lead_id=$VAC_lead_id&caller_id=$callerid&list_id=$VL_list_id&field=$custom_field&value=$customer_id_number&user=$VLA_user";
+			$parse_url = "$sounds_web_server_URL_prefix/agc/update_cf_ivr.php\?lead_id=$VAC_lead_id&caller_id=$callerid&list_id=$VL_list_id&field=$custom_field&value=$customer_id_number&user=$VLA_user&auth_user=$auth_user&auth_pass=$auth_pass";
 			$parse_url =~ s/"/%22/gi;
 			$parse_url =~ s/`/%60/gi;
 			$parse_url =~ s/\\/%5C/gi;
