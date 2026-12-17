@@ -162,10 +162,11 @@
 # 251005-0935 - Added code for recording_dtmf_muting
 # 260302-1132 - Code updates for PHP8 compatibility
 # 261213-2306 - Killed sipsak functionality
+# 261217-0850 - Filter new-lines and carraige-returns out of most input variables
 #
 
-$version = '2.14-109';
-$build = '261213-2306';
+$version = '2.14-110';
+$build = '261217-0850';
 $php_script = 'manager_send.php';
 $mel=1;					# Mysql Error Log enabled = 1
 $mysql_log_count=177;
@@ -381,35 +382,35 @@ header ("Pragma: no-cache");                          // HTTP/1.0
 # $server_ip = preg_replace('/[^-\.\:\_0-9a-zA-Z]/','',$server_ip);
 $lead_id = preg_replace('/[^0-9]/','',$lead_id);
 $session_id = preg_replace('/[^0-9]/','',$session_id);
-$exten = preg_replace("/\||`|&|\'|\"|\\\\|;| /","",$exten);
-$extension = preg_replace("/\||`|&|\'|\"|\\\\|;| /","",$extension);
-$protocol = preg_replace("/\||`|&|\'|\"|\\\\|;| /","",$protocol);
-$ACTION = preg_replace("/\'|\"|\\\\|;/","",$ACTION);
-$CalLCID = preg_replace("/\'|\"|\\\\|;/","",$CalLCID);
+$exten = preg_replace("/\||`|&|\'|\"|\\\\|;| |\r|\n/","",$exten);
+$extension = preg_replace("/\||`|&|\'|\"|\\\\|;| |\r|\n/","",$extension);
+$protocol = preg_replace("/\||`|&|\'|\"|\\\\|;| |\r|\n/","",$protocol);
+$ACTION = preg_replace("/\'|\"|\\\\|;|\r|\n/","",$ACTION);
+$CalLCID = preg_replace("/\'|\"|\\\\|;|\r|\n/","",$CalLCID);
 # $FROMvdc = preg_replace('/[^-_0-9a-zA-Z]/','',$FROMvdc);
 # $agent_log_id = preg_replace('/[^-_0-9a-zA-Z]/','',$agent_log_id);
-$agentchannel = preg_replace("/\'|\"|\\\\/","",$agentchannel);
+$agentchannel = preg_replace("/\'|\"|\\\\|\r|\n/","",$agentchannel);
 # $auto_dial_level = preg_replace('/[^-\._0-9a-zA-Z]/','',$auto_dial_level);
-$call_server_ip = preg_replace("/\'|\"|\\\\|;/","",$call_server_ip);
-$call_variables = preg_replace("/\'|\"|\\\\|;/","",$call_variables);
-$channel = preg_replace("/\'|\"|\\\\/","",$channel);
+$call_server_ip = preg_replace("/\'|\"|\\\\|;|\r|\n/","",$call_server_ip);
+$call_variables = preg_replace("/\'|\"|\\\\|;|\r|\n/","",$call_variables);
+$channel = preg_replace("/\'|\"|\\\\|\r|\n/","",$channel);
 $customerparked = preg_replace('/[^0-9]/','',$customerparked);
 $enable_sipsak_messages = preg_replace('/[^0-9]/','',$enable_sipsak_messages);
 # $ext_context = preg_replace('/[^-_0-9a-zA-Z]/','',$ext_context);
 # $ext_priority = preg_replace('/[^-_0-9a-zA-Z]/','',$ext_priority);
-$exten = preg_replace("/\'|\"|\\\\|;/","",$exten);
-$extenName = preg_replace("/\'|\"|\\\\|;/","",$extenName);
-$extrachannel = preg_replace("/\'|\"|\\\\/","",$extrachannel);
+$exten = preg_replace("/\'|\"|\\\\|;|\r|\n/","",$exten);
+$extenName = preg_replace("/\'|\"|\\\\|;|\r|\n/","",$extenName);
+$extrachannel = preg_replace("/\'|\"|\\\\|\r|\n/","",$extrachannel);
 # $format = preg_replace('/[^-_0-9a-zA-Z]/','',$format);
-$log_campaign = preg_replace("/\'|\"|\\\\|;/","",$log_campaign);
+$log_campaign = preg_replace("/\'|\"|\\\\|;|\r|\n/","",$log_campaign);
 $nodeletevdac = preg_replace('/[^0-9]/','',$nodeletevdac);
-$outbound_cid = preg_replace("/\'|\"|\\\\|;/","",$outbound_cid);
-$parkedby = preg_replace("/\'|\"|\\\\|;/","",$parkedby);
+$outbound_cid = preg_replace("/\'|\"|\\\\|;|\r|\n/","",$outbound_cid);
+$parkedby = preg_replace("/\'|\"|\\\\|;|\r|\n/","",$parkedby);
 $phone_code = preg_replace("/\s/","",$phone_code);
-$preset_name = preg_replace("/\'|\"|\\\\|;/","",$preset_name);
-$qm_extension = preg_replace("/\'|\"|\\\\|;/","",$qm_extension);
+$preset_name = preg_replace("/\'|\"|\\\\|;|\r|\n/","",$preset_name);
+$qm_extension = preg_replace("/\'|\"|\\\\|;|\r|\n/","",$qm_extension);
 $secondS = preg_replace('/[^0-9]/','',$secondS);
-$stage = preg_replace("/\'|\"|\\\\|;/","",$stage);
+$stage = preg_replace("/\'|\"|\\\\|;|\r|\n/","",$stage);
 $usegroupalias = preg_replace('/[^0-9]/','',$usegroupalias);
 # $phone_ip = preg_replace('/[^-\.\:\_0-9a-zA-Z]/','',$phone_ip);
 $allow_sipsak_messages = preg_replace('/[^0-9]/','',$allow_sipsak_messages);

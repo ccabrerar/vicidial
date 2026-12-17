@@ -119,10 +119,11 @@
 # 250122-1010 - Allow for letters in phone_number variable, for AGENTDIRECT transfers
 # 250830-2102 - Added stereo_recording function
 # 260302-1142 - Code updates for PHP8 compatibility
+# 261217-0946 - Updated variable filtering
 #
 
-$version = '2.14-84';
-$build = '260302-1142';
+$version = '2.14-85';
+$build = '261217-0946';
 $php_script = 'api.php';
 
 $startMS = microtime();
@@ -479,11 +480,11 @@ if ($non_latin < 1)
 	$phone_code = preg_replace("/[^0-9X]/","",$phone_code);
 	$phone_number = preg_replace("/[^\*#0-9a-zA-Z]/","",$phone_number);
 	$lead_id = preg_replace("/[^0-9]/","",$lead_id);
-	$vendor_id = preg_replace('/;|#/','',$vendor_id);
+	$vendor_id = preg_replace('/\"|\\\\|;|#/','',$vendor_id);
 		$vendor_id = preg_replace('/\+/',' ',$vendor_id);
-	$vendor_lead_code = preg_replace('/;|#/','',$vendor_lead_code);
+	$vendor_lead_code = preg_replace('/\"|\\\\|;|#/','',$vendor_lead_code);
 		$vendor_lead_code = preg_replace('/\+/',' ',$vendor_lead_code);
-	$source_id = preg_replace('/;|#/','',$source_id);
+	$source_id = preg_replace('/\"|\\\\|;|#/','',$source_id);
 		$source_id = preg_replace('/\+/',' ',$source_id);
 	$gmt_offset_now = preg_replace('/[^-\_\.0-9]/','',$gmt_offset_now);
 	$title = preg_replace('/[^- \'\_\.0-9a-zA-Z]/','',$title);
@@ -572,11 +573,11 @@ else
 	$phone_code = preg_replace("/[^0-9X]/","",$phone_code);
 	$phone_number = preg_replace("/[^\*#0-9\p{L}]/u","",$phone_number);
 	$lead_id = preg_replace("/[^0-9]/","",$lead_id);
-	$vendor_id = preg_replace('/;|#/','',$vendor_id);
+	$vendor_id = preg_replace('/\"|\\\\|;|#/','',$vendor_id);
 		$vendor_id = preg_replace('/\+/',' ',$vendor_id);
-	$vendor_lead_code = preg_replace('/;|#/','',$vendor_lead_code);
+	$vendor_lead_code = preg_replace('/\"|\\\\|;|#/','',$vendor_lead_code);
 		$vendor_lead_code = preg_replace('/\+/',' ',$vendor_lead_code);
-	$source_id = preg_replace('/;|#/','',$source_id);
+	$source_id = preg_replace('/\"|\\\\|;|#/','',$source_id);
 		$source_id = preg_replace('/\+/',' ',$source_id);
 	$gmt_offset_now = preg_replace('/[^-\_\.0-9]/','',$gmt_offset_now);
 	$title = preg_replace('/[^- \'\_\.0-9\p{L}]/u','',$title);
