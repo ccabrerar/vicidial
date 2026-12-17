@@ -571,10 +571,11 @@
 # 261120-1858 - Fix for rare Stereo Call Recording issue
 # 261205-2140 - Added custom 6-10 for campaigns and in-groups
 # 261213-2311 - Killed sipsak functionality
+# 261217-0945 - Updated variable filtering
 #
 
-$version = '2.14-464';
-$build = '261213-2311';
+$version = '2.14-465';
+$build = '261217-0945';
 $php_script = 'vdc_db_query.php';
 $mel=1;					# Mysql Error Log enabled = 1
 $mysql_log_count=10001;
@@ -1314,39 +1315,39 @@ $length_in_sec = preg_replace('/[^0-9]/','',$length_in_sec);
 $DB = preg_replace('/[^0-9]/','',$DB);
 $DiaL_SecondS = preg_replace('/[^0-9]/','',$DiaL_SecondS);
 $LogouTKicKAlL = preg_replace('/[^0-9]/','',$LogouTKicKAlL);
-$agent_email = preg_replace("/\'|\"|\\\\|;/","",$agent_email);
-$agentchannel = preg_replace("/\'|\"|\\\\/","",$agentchannel);
+$agent_email = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$agent_email);
+$agentchannel = preg_replace("/\'|\"|\\\\|\n|\r/","",$agentchannel);
 $called_count = preg_replace('/[^0-9]/','',$called_count);
-$channel = preg_replace("/\'|\"|\\\\/","",$channel);
+$channel = preg_replace("/\'|\"|\\\\|\n|\r/","",$channel);
 $cid_lock = preg_replace('/[^0-9]/','',$cid_lock);
 # $custom_field_names = preg_replace("/\'|\"|\\\\|;/","",$custom_field_names); # Removed, this isn't defined until later
-$customer_server_ip = preg_replace("/\'|\"|\\\\|;/","",$customer_server_ip);
-$customer_zap_channel = preg_replace("/\'|\"|\\\\/","",$customer_zap_channel);
+$customer_server_ip = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$customer_server_ip);
+$customer_zap_channel = preg_replace("/\'|\"|\\\\|\n|\r/","",$customer_zap_channel);
 $date = preg_replace('/[^-_0-9]/','',$date);
 $dial_timeout = preg_replace('/[^0-9]/','',$dial_timeout);
 $email_enabled = preg_replace('/[^0-9]/','',$email_enabled);
 $enable_sipsak_messages = preg_replace('/[^0-9]/','',$enable_sipsak_messages);
-$exten = preg_replace("/\'|\"|\\\\|;/","",$exten);
-$extension = preg_replace("/\'|\"|\\\\|;/","",$extension);
-$favorites_list = preg_replace("/\"|\\\\|;/","",$favorites_list);
-$group_name = preg_replace("/\'|\"|\\\\|;/","",$group_name);
+$exten = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$exten);
+$extension = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$extension);
+$favorites_list = preg_replace("/\"|\\\\|;|\n|\r/","",$favorites_list);
+$group_name = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$group_name);
 $hangup_all_non_reserved = preg_replace('/[^0-9]/','',$hangup_all_non_reserved);
 $inbound_lead_search = preg_replace('/[^0-9]/','',$inbound_lead_search);
 $leaving_threeway = preg_replace('/[^0-9]/','',$leaving_threeway);
 $no_delete_sessions = preg_replace('/[^0-9]/','',$no_delete_sessions);
 $nodeletevdac = preg_replace('/[^0-9]/','',$nodeletevdac);
-$original_phone_login = preg_replace("/\'|\"|\\\\|;/","",$original_phone_login);
-$phone_login = preg_replace("/\'|\"|\\\\|;/","",$phone_login);
-$phone_pass = preg_replace("/\'|\"|\\\\|;/","",$phone_pass);
-$qm_extension = preg_replace("/\'|\"|\\\\|;/","",$qm_extension);
-$qm_phone = preg_replace("/\'|\"|\\\\|;/","",$qm_phone);
-$recording_filename = preg_replace("/\'|\"|\\\\|;/","",$recording_filename);
+$original_phone_login = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$original_phone_login);
+$phone_login = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$phone_login);
+$phone_pass = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$phone_pass);
+$qm_extension = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$qm_extension);
+$qm_phone = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$qm_phone);
+$recording_filename = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$recording_filename);
 $recording_id = preg_replace('/[^0-9]/','',$recording_id);
 $stage = preg_replace("/\'|\"|\\\\|;/","",$stage);
 $start_epoch = preg_replace("/\'|\"|\\\\|;/","",$start_epoch);
 $url_ids = preg_replace("/\'|\"|\\\\|;/","",$url_ids);
 $usegroupalias = preg_replace('/[^0-9]/','',$usegroupalias);
-$user_abb = preg_replace("/\'|\"|\\\\|;/","",$user_abb);
+$user_abb = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$user_abb);
 $vtiger_callback_id = preg_replace("/\'|\"|\\\\|;/","",$vtiger_callback_id);
 $wrapup = preg_replace("/\'|\"|\\\\|;/","",$wrapup);
 $url_link = preg_replace("/\'|\"|\\\\|;/","",$url_link);
@@ -1355,7 +1356,7 @@ $start_date = preg_replace('/[^-_0-9]/','',$start_date);
 $end_date = preg_replace('/[^-_0-9]/','',$end_date);
 $customer_sec = preg_replace('/[^-0-9]/','',$customer_sec); # Removed underscore - used for comparison with an integer thus leaving the underscore won't work in PHP8
 $leave_3way_start_recording_trigger = preg_replace('/[^0-9]/','',$leave_3way_start_recording_trigger);
-$channelrec = preg_replace("/\'|\"|\\\\|;/","",$channelrec);
+$channelrec = preg_replace("/\'|\"|\\\\|;|\n|\r/","",$channelrec);
 $manual_minimum_ring_seconds = preg_replace('/[^0-9]/','',$manual_minimum_ring_seconds);
 $manual_minimum_ringing = preg_replace('/[^0-9]/','',$manual_minimum_ringing);
 $vendor_lead_code = preg_replace("/\"|\\\\|;/",'-',$vendor_lead_code);
