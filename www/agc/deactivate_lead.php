@@ -36,6 +36,7 @@
 # 210616-2050 - Added optional CORS support, see options.php for details
 # 220219-2320 - Added allow_web_debug system setting
 # 260302-1358 - Code updates for PHP8 compatibility
+# 261217-1040 - Further filter search_field, check for user campaign
 #
 
 $api_script = 'deactivate';
@@ -134,7 +135,6 @@ if ($sl_ct > 0)
 ##### END SETTINGS LOOKUP #####
 ###########################################
 
-$search_field = preg_replace("/\'|\"|\\\\|;| /","",$search_field);
 $lead_id = preg_replace('/[^0-9]/','',$lead_id);
 $log_to_file = preg_replace('/[^0-9]/', '', $log_to_file);
 
@@ -146,6 +146,7 @@ if ($non_latin < 1)
 	$new_status = preg_replace('/[^-_0-9a-zA-Z]/','',$new_status);
 	$sale_status = preg_replace('/[^-_0-9a-zA-Z]/', '', $sale_status);
 	$dispo = preg_replace('/[^-_0-9a-zA-Z]/', '', $dispo);
+	$search_field = preg_replace("/[^-_0-9a-zA-Z]/","",$search_field);
 	}
 else
 	{
@@ -155,6 +156,7 @@ else
 	$new_status = preg_replace('/[^-_0-9\p{L}]/u','',$new_status);
 	$sale_status = preg_replace('/[^-_0-9\p{L}]/u', '', $sale_status);
 	$dispo = preg_replace('/[^-_0-9\p{L}]/u', '', $dispo);
+	$search_field = preg_replace('/[^-_0-9\p{L}]/u',"",$search_field);
 	}
 
 if ($DB>0) {echo "$lead_id|$search_field|$campaign_check|$sale_status|$dispo|$new_status|$user|$pass|$DB|$log_to_file|\n";}
@@ -177,6 +179,24 @@ if (preg_match("/$TD$dispo$TD/",$sale_status))
 		exit;
 		}
 
+	$VLA_campaign='';
+	$stmt="select campaign_id from vicidial_live_agents where user='$user';";
+	$rslt=mysql_to_mysqli($stmt, $link);
+	$vla_recs = mysqli_num_rows($rslt);
+	if ($vla_recs > 0)
+		{
+		if ($vla_recs > 0)
+			{
+			$row=mysqli_fetch_row($rslt);
+			$VLA_campaign =	$row[0];
+			}
+		}
+	else
+		{
+		echo _QXZ("ERROR: Agent is not logged in").' '.$user;
+		exit;
+		}
+
 	$search_fieldSQL = $search_field;
 	if (strlen($search_field) < 1) {$search_fieldSQL = "''";}
 	$stmt = "SELECT $search_fieldSQL FROM vicidial_list where lead_id='$lead_id';";
@@ -189,6 +209,7 @@ if (preg_match("/$TD$dispo$TD/",$sale_status))
 		$search_value = $row[0];
 		}
 
+	$duplicate_lists='';
 	if (strlen($search_value) > 0)
 		{
 		$stmt="select list_id from vicidial_lists where campaign_id='$campaign_check';";
@@ -203,9 +224,28 @@ if (preg_match("/$TD$dispo$TD/",$sale_status))
 				$duplicate_lists .=	"'$row[0]',";
 				$L++;
 				}
-			$duplicate_lists = preg_replace('/,$/','',$duplicate_lists);
-			if (strlen($duplicate_lists) < 2) {$duplicate_lists = "''";}
 			}
+		if (strlen($duplicate_lists) < 1)
+			{
+			if (strlen($VLA_campaign) > 0)
+				{
+				$stmt="select list_id from vicidial_lists where campaign_id='$campaign_check';";
+				$rslt=mysql_to_mysqli($stmt, $link);
+				$li_recs = mysqli_num_rows($rslt);
+				if ($li_recs > 0)
+					{
+					$L=0;
+					while ($li_recs > $L)
+						{
+						$row=mysqli_fetch_row($rslt);
+						$duplicate_lists .=	"'$row[0]',";
+						$L++;
+						}
+					}
+				}
+			}
+		$duplicate_lists = preg_replace('/,$/','',$duplicate_lists);
+		if (strlen($duplicate_lists) < 2) {$duplicate_lists = "''";}
 
 		if (strlen($duplicate_lists) > 4)
 			{
