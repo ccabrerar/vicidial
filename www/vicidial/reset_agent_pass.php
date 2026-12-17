@@ -1,7 +1,11 @@
 <?php 
 # reset_agent_pass.php
 # 
-# Copyright (C) 2022  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+#
+# A script for setting a temporary password for an agent and make them change it on login.
+# Only works on users with a user level of 6 or less and are active
+#
 #
 # NOTE: It is required that you add a Settings Container with the ID of 'AGENT_RESET_OPTIONS' for this utility to work
 #
@@ -13,7 +17,16 @@
 # 201020-2305 - First build
 # 220124-2250 - Changed to allow user_level 7 users with the proper permissions to use this page
 # 220223-0828 - Added allow_web_debug system setting
-#
+# 261217-1234 - Fixed the following security issues:
+#	- allowed password reset on admin accounts
+#	- actual update bypassed security checks
+#	- settings container was not filtered for invalid characters
+#	- RESET_USER_GROUPS could contain user groups the logged in user isnt allowed to modify
+#	- user permissions checks were reversed
+#	- language settings could be used to guess user accounts
+#	- removed DB replication code as this is not a report and could break replication
+#	- restricted tool to only active users
+#	- changed results message to indicate with an update failed
 
 $startMS = microtime();
 
@@ -33,10 +46,6 @@ if (isset($_GET["group"]))				{$group=$_GET["group"];}
 	elseif (isset($_POST["group"]))		{$group=$_POST["group"];}
 if (isset($_GET["reset_agent"]))			{$reset_agent=$_GET["reset_agent"];}
 	elseif (isset($_POST["reset_agent"]))	{$reset_agent=$_POST["reset_agent"];}
-if (isset($_GET["list_id"]))			{$list_id=$_GET["list_id"];}
-	elseif (isset($_POST["list_id"]))	{$list_id=$_POST["list_id"];}
-if (isset($_GET["server_ip"]))			{$server_ip=$_GET["server_ip"];}
-	elseif (isset($_POST["server_ip"]))	{$server_ip=$_POST["server_ip"];}
 if (isset($_GET["submit"]))				{$submit=$_GET["submit"];}
 	elseif (isset($_POST["submit"]))	{$submit=$_POST["submit"];}
 if (isset($_GET["SUBMIT"]))				{$SUBMIT=$_GET["SUBMIT"];}
@@ -46,7 +55,7 @@ $DB=preg_replace("/[^0-9a-zA-Z]/","",$DB);
 
 #############################################
 ##### START SYSTEM_SETTINGS LOOKUP #####
-$stmt = "SELECT use_non_latin,webroot_writable,outbound_autodial_active,user_territories_active,enable_languages,language_method,pass_hash_enabled,allow_web_debug FROM system_settings;";
+$stmt = "SELECT use_non_latin, webroot_writable, outbound_autodial_active, user_territories_active, enable_languages, language_method, pass_hash_enabled, allow_web_debug FROM system_settings;";
 $rslt=mysql_to_mysqli($stmt, $link);
 #if ($DB) {echo "$stmt\n";}
 $qm_conf_ct = mysqli_num_rows($rslt);
@@ -66,11 +75,9 @@ if ($SSallow_web_debug < 1) {$DB=0;}
 ##### END SETTINGS LOOKUP #####
 ###########################################
 
-$list_id = preg_replace('/[^0-9]/', '', $list_id);
 $group = preg_replace('/[^-_0-9a-zA-Z]/', '', $group);
 $submit = preg_replace('/[^-_0-9a-zA-Z]/', '', $submit);
 $SUBMIT = preg_replace('/[^-_0-9a-zA-Z]/', '', $SUBMIT);
-$server_ip = preg_replace('/[^-\.\:\_0-9a-zA-Z]/', '', $server_ip);
 
 if ($non_latin < 1)
 	{
@@ -85,51 +92,12 @@ else
 	$reset_agent = preg_replace('/[^-_0-9\p{L}]/u',"",$reset_agent);
 	}
 
-$stmt="SELECT selected_language from vicidial_users where user='$PHP_AUTH_USER';";
-if ($DB) {echo "|$stmt|\n";}
-$rslt=mysql_to_mysqli($stmt, $link);
-$sl_ct = mysqli_num_rows($rslt);
-if ($sl_ct > 0)
-	{
-	$row=mysqli_fetch_row($rslt);
-	$VUselected_language =		$row[0];
-	}
-
 $auth=0;
-$reports_auth=0;
-$admin_auth=0;
 $auth_message = user_authorization($PHP_AUTH_USER,$PHP_AUTH_PW,'REPORTS',1,0);
 if ($auth_message == 'GOOD')
-	{$auth=1;}
+        {$auth=1;}
 
-if ($auth > 0)
-	{
-	$stmt="SELECT count(*) from vicidial_users where user='$PHP_AUTH_USER' and user_level >= 7 and view_reports='1';";
-	if ($DB) {echo "|$stmt|\n";}
-	$rslt=mysql_to_mysqli($stmt, $link);
-	$row=mysqli_fetch_row($rslt);
-	$admin_auth=$row[0];
-
-	$stmt="SELECT count(*) from vicidial_users where user='$PHP_AUTH_USER' and user_level >= 7 and modify_users='1';";
-	if ($DB) {echo "|$stmt|\n";}
-	$rslt=mysql_to_mysqli($stmt, $link);
-	$row=mysqli_fetch_row($rslt);
-	$reports_auth=$row[0];
-
-	if ($reports_auth < 1)
-		{
-		$VDdisplayMESSAGE = _QXZ("You are not allowed to reset agent passwords");
-		Header ("Content-type: text/html; charset=utf-8");
-		echo "$VDdisplayMESSAGE: |$PHP_AUTH_USER|$auth_message|\n";
-		exit;
-		}
-	if ( ($reports_auth > 0) and ($admin_auth < 1) )
-		{
-		$ADD=999999;
-		$reports_only_user=1;
-		}
-	}
-else
+if ( $auth <= 0 )
 	{
 	$VDdisplayMESSAGE = _QXZ("Login incorrect, please try again");
 	if ($auth_message == 'LOCK')
@@ -152,12 +120,39 @@ else
 	exit;
 	}
 
-$stmt="SELECT modify_users,user_group,user_level from vicidial_users where user='$PHP_AUTH_USER';";
-$rslt=mysql_to_mysqli($stmt, $link);
-$row=mysqli_fetch_row($rslt);
-$LOGmodify_users =	$row[0];
-$LOGuser_group =	$row[1];
-$LOGuser_level =	$row[2];
+# get the user's language settings before displaying any errors
+$VUselected_language = '';
+$LOGuser_group = '';
+$LOGuser_level = 0;
+$LOGview_reports = 0;
+$LOGmodify_users = 0;
+$stmt="SELECT selected_language, user_level, user_group, view_reports, modify_users FROM vicidial_users WHERE user='$PHP_AUTH_USER';";
+if ($DB) {echo "|$stmt|\n";}
+$rslt = mysql_to_mysqli($stmt, $link);
+$num_rows = mysqli_num_rows($rslt);
+if ($num_rows > 0)
+	{
+	$row = mysqli_fetch_row($rslt);
+	$VUselected_language =  $row[0];
+	$LOGuser_level =           $row[1];
+	$LOGuser_group =           $row[2];
+	$LOGview_reports =         $row[3];
+	$LOGmodify_users =         $row[4];
+	}
+
+if ($LOGuser_level <= 6)
+	{
+	Header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("You must have a user level greater than 6 to use this tool").": |$PHP_AUTH_USER|\n";
+	exit;
+	}
+
+if ($LOGview_reports < 1)
+	{
+	Header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("You do not have permissions to view reports").": |$PHP_AUTH_USER|\n";
+	exit;
+	}
 
 if ($LOGmodify_users < 1)
 	{
@@ -166,13 +161,28 @@ if ($LOGmodify_users < 1)
 	exit;
 	}
 
-$stmt="SELECT reports_header_override,admin_home_url from vicidial_user_groups where user_group='$LOGuser_group';";
+$stmt="SELECT reports_header_override, admin_home_url, admin_viewable_groups FROM vicidial_user_groups WHERE user_group='$LOGuser_group';";
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
 $LOGreports_header_override	=	$row[0];
 $LOGadmin_home_url =			$row[1];
+$admin_viewable_groups =		$row[2];
 if (strlen($LOGadmin_home_url) > 5) {$SSadmin_home_url = $LOGadmin_home_url;}
 
+$admin_viewable_groups_ary = [];
+if ($admin_viewable_groups == '---ALL---')
+	{
+	$stmt="SELECT user_group FROM vicidial_user_groups;";
+	$rslt=mysql_to_mysqli($stmt, $link);
+	while ($row = $rslt->fetch_row()) 
+		{
+		$admin_viewable_groups_ary[] = $row[0];
+		}
+	}
+else
+	{
+	$admin_viewable_groups_ary = explode(" ",$admin_viewable_groups);
+	}
 
 ##### BEGIN log visit to the vicidial_report_log table #####
 $LOGip = getenv("REMOTE_ADDR");
@@ -195,7 +205,7 @@ $LOGhostname = php_uname('n');
 if (strlen($LOGhostname)<1) {$LOGhostname='X';}
 if (strlen($LOGserver_name)<1) {$LOGserver_name='X';}
 
-$stmt="SELECT webserver_id FROM vicidial_webservers where webserver='$LOGserver_name' and hostname='$LOGhostname' LIMIT 1;";
+$stmt="SELECT webserver_id FROM vicidial_webservers WHERE webserver='$LOGserver_name' AND hostname='$LOGhostname' LIMIT 1;";
 $rslt=mysql_to_mysqli($stmt, $link);
 if ($DB) {echo "$stmt\n";}
 $webserver_id_ct = mysqli_num_rows($rslt);
@@ -207,36 +217,18 @@ if ($webserver_id_ct > 0)
 else
 	{
 	##### insert webserver entry
-	$stmt="INSERT INTO vicidial_webservers (webserver,hostname) values('$LOGserver_name','$LOGhostname');";
+	$stmt="INSERT INTO vicidial_webservers (webserver,hostname) VALUES('$LOGserver_name','$LOGhostname');";
 	if ($DB) {echo "$stmt\n";}
 	$rslt=mysql_to_mysqli($stmt, $link);
 	$affected_rows = mysqli_affected_rows($link);
 	$webserver_id = mysqli_insert_id($link);
 	}
 
-$stmt="INSERT INTO vicidial_report_log set event_date=NOW(), user='$PHP_AUTH_USER', ip_address='$LOGip', report_name='$report_name', browser='$LOGbrowser', referer='$LOGhttp_referer', notes='$LOGserver_name:$LOGserver_port $LOGscript_name', url='$LOGfull_url', webserver='$webserver_id';";
+$stmt="INSERT INTO vicidial_report_log SET event_date=NOW(), user='$PHP_AUTH_USER', ip_address='$LOGip', report_name='$report_name', browser='$LOGbrowser', referer='$LOGhttp_referer', notes='$LOGserver_name:$LOGserver_port $LOGscript_name', url='$LOGfull_url', webserver='$webserver_id';";
 if ($DB) {echo "|$stmt|\n";}
 $rslt=mysql_to_mysqli($stmt, $link);
 $report_log_id = mysqli_insert_id($link);
 ##### END log visit to the vicidial_report_log table #####
-
-if ( (strlen($slave_db_server)>5) and (preg_match("/$report_name/",$reports_use_slave_db)) )
-	{
-	mysqli_close($link);
-	$use_slave_server=1;
-	$db_source = 'S';
-	require("dbconnect_mysqli.php");
-	$MAIN.="<!-- Using slave server $slave_db_server $db_source -->\n";
-	}
-
-if ($db_source == 'S')
-	{
-	mysqli_close($link);
-	$use_slave_server=0;
-	$db_source = 'M';
-	require("dbconnect_mysqli.php");
-	}
-
 
 $NOW_DATE = date("Y-m-d");
 $NOW_TIME = date("Y-m-d H:i:s");
@@ -263,125 +255,122 @@ $STARTtime = date("U");
 echo "<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=utf-8\">\n";
 echo "<TITLE>"._QXZ("Reset Agent Password")."</TITLE></HEAD><BODY BGCOLOR=WHITE marginheight=0 marginwidth=0 leftmargin=0 topmargin=0>\n";
 
-	$short_header=1;
+$short_header=1;
 
-	require("admin_header.php");
+require("admin_header.php");
 
+$reset_user_groups='';
 
-
-
-
-
-$stmt = "SELECT count(*) FROM vicidial_settings_containers where container_id='AGENT_RESET_OPTIONS';";
+$stmt = "SELECT container_entry FROM vicidial_settings_containers where container_id='AGENT_RESET_OPTIONS';";
 $rslt=mysql_to_mysqli($stmt, $link);
 if ($DB) {echo "$stmt\n";}
 $sc_ct = mysqli_num_rows($rslt);
 if ($sc_ct > 0)
 	{
 	$row=mysqli_fetch_row($rslt);
-	$SC_count = $row[0];
-	}
-
-if ($SC_count > 0)
-	{
-	$stmt = "SELECT container_entry FROM vicidial_settings_containers where container_id='AGENT_RESET_OPTIONS';";
-	$rslt=mysql_to_mysqli($stmt, $link);
-	if ($DB) {echo "$stmt\n";}
-	$sc_ct = mysqli_num_rows($rslt);
-	if ($sc_ct > 0)
+	$container_entry =	$row[0];
+	$container_ARY = explode("\n",$container_entry);
+	$p=0;
+	$reset_user_groups='';
+	$reset_password='';
+	$container_ct = count($container_ARY);
+	while ($p <= $container_ct)
 		{
-		$row=mysqli_fetch_row($rslt);
-		$container_entry =	$row[0];
-		$container_ARY = explode("\n",$container_entry);
-		$p=0;
-		$reset_user_groups='';
-		$reset_password='';
-		$container_ct = count($container_ARY);
-		while ($p <= $container_ct)
-			{
-			$line = $container_ARY[$p];
-			$line = preg_replace("/\n|\r|\t|\#.*|;.*/",'',$line);
-			if (preg_match("/^RESET_USER_GROUPS/",$line))
-				{$reset_user_groups = $line;   $reset_user_groups = trim(preg_replace("/.*=>/",'',$reset_user_groups));}
-			if (preg_match("/^RESET_PASSWORD/",$line))
-				{$reset_password = $line;   $reset_password = trim(preg_replace("/.*=>/",'',$reset_password));}
-
-			$p++;
-			}
-		}
-	else
-		{
-		echo _QXZ("ERROR: Missing settings")."\n";
-		exit;
+		$line = $container_ARY[$p];
+		$line = preg_replace("/\n|\r|\t|\#.*|;.*/",'',$line);
+		if (preg_match("/^RESET_USER_GROUPS/",$line))
+			{$reset_user_groups = $line;   $reset_user_groups = trim(preg_replace("/.*=>/",'',$reset_user_groups));}
+		if (preg_match("/^RESET_PASSWORD/",$line))
+			{$reset_password = $line;   $reset_password = trim(preg_replace("/.*=>/",'',$reset_password));}
+		$p++;
 		}
 	}
 else
 	{
-	echo _QXZ("ERROR: Missing settings")."\n";
+	echo _QXZ("ERROR: Required settings container is missing.")."\n";
 	exit;
 	}
 
 if (strlen($reset_password) < 1) 
 	{
-	echo "ERROR: Missing Setting- RESET_PASSSWORD: $reset_password \n";
+	echo "ERROR: The RESET_PASSSWORD variable is not set in the AGENT_RESET_OPTIONS settings container\n";
 	exit;
 	}
 if (strlen($reset_user_groups) < 1) 
 	{
-	echo "ERROR: Missing Setting- RESET_USER_GROUPS: $reset_user_groups \n";
+	echo "ERROR: The RESET_USER_GROUPS variable is not set in the AGENT_RESET_OPTIONS settings container\n";
 	exit;
+	}
+
+# make sure the reset_password and reset_user_groups strings do not contain bad characters
+if ( $non_latin < 1 )
+	{
+	if (preg_match('/[^-_0-9a-zA-Z]/', $reset_password) === 1)
+		{
+		echo "ERROR: RESET_PASSWORD in AGENT_RESET_OPTIONS settings container contains invalid characters for a password \n";
+		exit;
+		}
+	if (preg_match('/[^-_,0-9a-zA-Z]/', $reset_user_groups) === 1)
+		{
+		echo "ERROR: RESET_USER_GROUPS in AGENT_RESET_OPTIONS settings container contains invalid characters for user_groups \n";
+		exit;	
+		}
+	}
+else
+	{
+	if (preg_match('/[^-_0-9\p{L}]/u', $reset_password) === 1)
+		{
+		echo "ERROR: RESET_PASSWORD in AGENT_RESET_OPTIONS settings container contains invalid characters for a password \n";
+		exit;
+		}
+	if (preg_match('/[^-_,0-9\p{L}]/u', $reset_user_groups) === 1)
+		{
+		echo "ERROR: RESET_USER_GROUPS in AGENT_RESET_OPTIONS settings container contains invalid characters for user_groups \n";
+		exit;	
+		}
 	}
 
 if ($DB) {echo "DEBUG: |$reset_password|$reset_user_groups|\n";}
 
+# build the reset_user_groups array from the intersection of the settings container and this users allowed user groups
 if ($reset_user_groups == '---ALL---')
-	{$user_groupSQL='';}
+	{
+	$reset_user_groups_ary = $admin_viewable_groups_ary;
+	}
 else
 	{
-	$reset_user_groups = preg_replace("/,/","','",$reset_user_groups);
-	$user_groupSQL = " and user_group IN('$reset_user_groups')";
+	$reset_user_groups_ary = explode(",", $reset_user_groups);
+	$reset_user_groups_ary = array_intersect( $reset_user_groups_ary, $admin_viewable_groups_ary );
 	}
 
+# create the user_groupsSQL from the reset_user_groups_ary
+if ( empty( $reset_user_groups_ary ) )
+	{
+	echo "ERROR: You do not have the necessary user group permissions to change any of the RESET_USER_GROUPS in the AGENT_RESET_OPTIONS settings container.";
+	exit;
+	}
+else
+	{
+	$user_group_csv = "'" . implode("', '", $reset_user_groups_ary) . "'";
+	$user_groupSQL = " and user_group IN($user_group_csv)";
+	}
 
+error_log( "$user_groupSQL" );
 if (strlen($reset_agent) < 1)
 	{
-	$owner_menu="<option value=\"\">--- "._QXZ("SELECT AGENT HERE")." ---</option>\n";
-	$list_idSQL='';
-	$owners_to_print=0;
-	if (strlen($list_id) > 1) {$list_idSQL = "and list_id='$list_id'";}
-	$stmt="SELECT user from vicidial_users where user_level < $LOGuser_level $user_groupSQL order by user;";
+	$users_menu="<option value=\"\">--- "._QXZ("SELECT AGENT HERE")." ---</option>\n";
+	$stmt="SELECT user, full_name FROM vicidial_users WHERE user_level <= 6 $user_groupSQL AND active = 'Y' ORDER BY user;";
 	$rslt=mysql_to_mysqli($stmt, $link);
 	if ($DB) {echo "$stmt\n";}
-	if ($rslt) {$owners_to_print = mysqli_num_rows($rslt);}
-	$i=0;
-	while ($i < $owners_to_print)
+	while ( $user_row = $rslt->fetch_row() )
 		{
-		$row=mysqli_fetch_row($rslt);
-		$owners[$i] =			$row[0];
-		$i++;
-		}
-
-	$i=0;
-	while ($i < $owners_to_print)
-		{
-		$users_to_print=0;
-		$stmt="SELECT user,full_name from vicidial_users where user='$owners[$i]';";
-		$rslt=mysql_to_mysqli($stmt, $link);
-		if ($DB) {echo "$stmt\n";}
-		if ($rslt) {$users_to_print = mysqli_num_rows($rslt);}
-		if ($users_to_print > 0)
-			{
-			$row=mysqli_fetch_row($rslt);
-			$owners_name[$i] =	$row[1];
-			}
-		$owner_menu .= "<option value=\"$owners[$i]\">$owners[$i] - $owners_name[$i]</option>\n";
-		$i++;
+		$users_menu .= "<option value=\"$user_row[0]\">$user_row[0] - $user_row[1]</option>\n";
 		}
 
 	echo "<TABLE CELLPADDING=4 CELLSPACING=0><TR><TD>";
 	echo "<FORM ACTION=\"$PHP_SELF\" METHOD=GET>\n";
 	echo _QXZ("Reset Agent").": <SELECT SIZE=1 NAME=reset_agent>\n";
-	echo "$owner_menu";
+	echo "$users_menu";
 	echo "</SELECT>\n";
 
 	echo " &nbsp; &nbsp; \n";
@@ -401,7 +390,7 @@ else
 	$new_pass1 = $reset_password;
 	echo "<TABLE CELLPADDING=4 CELLSPACING=0><TR><TD>";
 
-	echo _QXZ("RESET AGENT").": $reset_agent \n";
+	echo _QXZ("RESET AGENT")." $reset_agent ";
 
 	$LOGaffected_rows=0;
 	$UPDATEaffected_rows=0;
@@ -420,24 +409,25 @@ else
 		$new_pass1='';
 		}
 
-	$stmt="UPDATE vicidial_users SET force_change_password='Y',pass='$new_pass1' $pass_hashSQL where user='$reset_agent';";
+	$stmt="UPDATE vicidial_users SET force_change_password='Y', pass='$new_pass1' $pass_hashSQL WHERE user_level <= 6 $user_groupSQL AND active = 'Y' AND user='$reset_agent';";
 	$rslt=mysql_to_mysqli($stmt, $link);
-	$tempUPDATEaffected_rows = mysqli_affected_rows($link);
-	if ($DB) {echo "$tempUPDATEaffected_rows|$stmt|\n";}
-	if ($tempUPDATEaffected_rows > 0)
-		{
-		$UPDATEaffected_rows = ($UPDATEaffected_rows + $tempUPDATEaffected_rows);
-		}
+	$UPDATEaffected_rows = mysqli_affected_rows($link);
+	if ($DB) {echo "$UPDATEaffected_rows|$stmt|\n";}
 
 	if ($UPDATEaffected_rows > 0)
 		{
 		### LOG INSERTION Admin Log Table ###
-		$stmt="INSERT INTO vicidial_admin_log set event_date='$NOW_TIME', user='$PHP_AUTH_USER', ip_address='$ip', event_section='USERS', event_type='MODIFY', record_id='$reset_agent', event_code='ADMIN RESET AGENT PASS', event_sql=\"\", event_notes='reset agent: $reset_agent   users updated: $UPDATEaffected_rows';";
+		$stmt="INSERT INTO vicidial_admin_log SET event_date='$NOW_TIME', user='$PHP_AUTH_USER', ip_address='$ip', event_section='USERS', event_type='MODIFY', record_id='$reset_agent', event_code='ADMIN RESET AGENT PASS', event_sql=\"\", event_notes='reset agent: $reset_agent   users updated: $UPDATEaffected_rows';";
 		if ($DB) {echo "|$stmt|\n";}
 		$rslt=mysql_to_mysqli($stmt, $link);
+
+		echo _QXZ("SUCCESSFUL. Records updated").":  $UPDATEaffected_rows <br>\n";
+		}
+	else
+		{
+		echo _QXZ("ERROR. User not updated.").":  $UPDATEaffected_rows <br>\n";
 		}
 
-	echo _QXZ("Process complete, records updated").":  $UPDATEaffected_rows <br>\n";
 	echo "<a href=\"$PHP_SELF\">"._QXZ("Click here to go back to the reset agent pass screen")."</a> <br>\n";
 	}
 
@@ -448,7 +438,7 @@ $runS = ($endMSary[0] - $startMSary[0]);
 $runM = ($endMSary[1] - $startMSary[1]);
 $TOTALrun = ($runS + $runM);
 
-$stmt="UPDATE vicidial_report_log set run_time='$TOTALrun' where report_log_id='$report_log_id';";
+$stmt="UPDATE vicidial_report_log SET run_time='$TOTALrun' WHERE report_log_id='$report_log_id';";
 if ($DB) {echo "|$stmt|\n";}
 $rslt=mysql_to_mysqli($stmt, $link);
 
