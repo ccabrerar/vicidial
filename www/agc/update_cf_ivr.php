@@ -15,6 +15,7 @@
 # 210616-2041 - Added optional CORS support, see options.php for details
 # 220219-2238 - Added allow_web_debug system setting
 # 260302-1157 - Code updates for PHP8 compatibility
+# 261216-2248 - Added $auth_user, $auth_pass requirements
 #
 
 $api_script = 'update_cf_ivr';
@@ -53,6 +54,12 @@ if (isset($_GET["user"]))					{$user=$_GET["user"];}
 if (isset($_GET["pass"]))					{$pass=$_GET["pass"];}
 	elseif (isset($_POST["pass"]))			{$pass=$_POST["pass"];}
 	else {$pass="";}
+if (isset($_GET["auth_user"]))				{$auth_user=$_GET["auth_user"];}
+	elseif (isset($_POST["auth_user"]))		{$auth_user=$_POST["auth_user"];}
+	else {$auth_user="";}
+if (isset($_GET["auth_pass"]))				{$auth_pass=$_GET["auth_pass"];}
+	elseif (isset($_POST["auth_pass"]))		{$auth_pass=$_POST["auth_pass"];}
+	else {$auth_pass="";}
 if (isset($_GET["DB"]))						{$DB=$_GET["DB"];}
 	elseif (isset($_POST["DB"]))			{$DB=$_POST["DB"];}
 if (isset($_GET["log_to_file"]))			{$log_to_file=$_GET["log_to_file"];}
@@ -73,6 +80,8 @@ $k=0;
 # filter variables
 $user=preg_replace("/\'|\"|\\\\|;| /","",$user);
 $pass=preg_replace("/\'|\"|\\\\|;| /","",$pass);
+$auth_user=preg_replace("/\'|\"|\\\\|;| /","",$auth_user);
+$auth_pass=preg_replace("/\'|\"|\\\\|;| /","",$auth_pass);
 
 #############################################
 ##### START SYSTEM_SETTINGS AND USER LANGUAGE LOOKUP #####
@@ -116,6 +125,8 @@ $log_to_file = preg_replace('/[^0-9]/', '', $log_to_file);
 
 if ($non_latin < 1)
 	{
+	$auth_user=preg_replace("/[^-_0-9a-zA-Z]/","",$auth_user);
+	$auth_pass=preg_replace("/[^-\.\+\/\=_0-9a-zA-Z]/","",$auth_pass);
 	$user=preg_replace("/[^-_0-9a-zA-Z]/","",$user);
 	$pass=preg_replace("/[^-\.\+\/\=_0-9a-zA-Z]/","",$pass);
 	$caller_id = preg_replace('/[^-_0-9a-zA-Z]/', '', $caller_id);
@@ -123,6 +134,8 @@ if ($non_latin < 1)
 	}
 else
 	{
+	$auth_user=preg_replace("/[^-_0-9\p{L}]/u","",$auth_user);
+	$auth_pass = preg_replace('/[^-\.\+\/\=_0-9\p{L}]/u','',$auth_pass);
 	$user=preg_replace("/[^-_0-9\p{L}]/u","",$user);
 	$pass = preg_replace('/[^-\.\+\/\=_0-9\p{L}]/u','',$pass);
 	$caller_id = preg_replace('/[^-_0-9\p{L}]/u', '', $caller_id);
@@ -134,6 +147,17 @@ else
 if (file_exists('options.php'))
 	{
 	require('options.php');
+	}
+
+$auth=0;
+$auth_message = user_authorization($auth_user,$auth_pass,'',0,0,0,0,$api_script);
+if ($auth_message == 'GOOD')
+	{$auth=1;}
+
+if( (strlen($auth_user)<2) or (strlen($auth_pass)<2) or ($auth==0))
+	{
+	echo _QXZ("Invalid Username/Password:")." |$auth_user|$auth_pass|$auth_message|\n";
+	exit;
 	}
 
 if ($DB>0) {echo "$lead_id|$caller_id|$list_id|$field|$value|$user|$DB|$log_to_file|\n";}
