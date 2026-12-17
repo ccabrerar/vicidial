@@ -26,10 +26,11 @@
 # 210616-2038 - Added optional CORS support, see options.php for details
 # 220219-1839 - More security changes
 # 260302-1154 - Code updates for PHP8 compatibility
+# 261217-1448 - Fix for permissions issue
 #
 
-$version = '2.14-16';
-$build = '260302-1154';
+$version = '2.14-17';
+$build = '261217-1448';
 $php_script = 'vdc_email_display.php';
 
 require_once("dbconnect_mysqli.php");
@@ -256,7 +257,7 @@ if ($DB) {echo "|$stmt|\n";}
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
 $LVAactive=$row[0];
-$LVAactive=9;
+# $LVAactive=9;
 if ( (strlen($user)<2) or (strlen($pass)<2) or ($auth==0) or ( ($LVAactive < 1) ) )
 	{
 	echo _QXZ("Invalid Username/Password:")." |$user|$pass|$auth_message|\n";
@@ -374,7 +375,7 @@ if ( ($lead_id>0) or ($email_row_id>0) )
 		if (mysqli_num_rows($att_rslt)>0) {
 			$EMAIL_form.="<tr bgcolor=white><td align='right' valign='top' width='150'>"._QXZ("Attachments:")."</td><td align='left' valign='top' width='*'><pre>";
 			while($att_row=mysqli_fetch_array($att_rslt)) {
-				$EMAIL_form.="<LI><a href='$PHP_SELF?attachment_id=$att_row[attachment_id]&lead_id=$lead_id&user=$user&pass=$pass'>$att_row[filename]</a>\n";
+				$EMAIL_form.="<LI><a href='$PHP_SELF?attachment_id=$att_row[attachment_id]&email_row_id=$email_row_id&lead_id=$lead_id&user=$user&pass=$pass'>$att_row[filename]</a>\n";
 			}
 			$EMAIL_form.="</pre></td></tr>";
 		}
@@ -397,26 +398,26 @@ if ( ($lead_id>0) or ($email_row_id>0) )
 		$EMAIL_form.="<input type='hidden' name='email_row_id' value='$email_row_id'>\n";
 		$EMAIL_form.="<input type='hidden' name='user' value='$user'>\n";
 		$EMAIL_form.="<input type='hidden' name='pass' value='$pass'>\n";
-	}
 
-	if ($attachment_id) {
-		$stmt="select * from inbound_email_attachments where attachment_id='$attachment_id'";
-		$rslt=mysql_to_mysqli($stmt, $link);
-		if (mysqli_num_rows($rslt)>0) {
-			$row=mysqli_fetch_array($rslt);
-			$filename=$row["filename"];
-			$encoding=$row["file_encoding"];
-			$file_size=$row["file_size"];
-			$file_type=$row["file_type"];
-			$file_contents=$row["file_contents"];
-			if ($encoding=="base64") {
-				$file_contents=base64_decode($file_contents);
-				$file_size=strlen($file_contents);
+		if ($attachment_id && $email_row_id>0) {
+			$stmt="select * from inbound_email_attachments where attachment_id='$attachment_id' and email_row_id='$email_row_id'";
+			$rslt=mysql_to_mysqli($stmt, $link);
+			if (mysqli_num_rows($rslt)>0) {
+				$row=mysqli_fetch_array($rslt);
+				$filename=$row["filename"];
+				$encoding=$row["file_encoding"];
+				$file_size=$row["file_size"];
+				$file_type=$row["file_type"];
+				$file_contents=$row["file_contents"];
+				if ($encoding=="base64") {
+					$file_contents=base64_decode($file_contents);
+					$file_size=strlen($file_contents);
+				}
+				header("Content-length: ".$file_size."");
+				header("Content-type: ".$file_type."");
+				header('Content-Disposition: attachment; filename="'.$filename.'"');
+				echo $file_contents;
 			}
-			header("Content-length: ".$file_size."");
-			header("Content-type: ".$file_type."");
-			header('Content-Disposition: attachment; filename="'.$filename.'"');
-			echo $file_contents;
 		}
 	} else {
 ?>
