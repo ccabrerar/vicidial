@@ -572,10 +572,11 @@
 # 261205-2140 - Added custom 6-10 for campaigns and in-groups
 # 261213-2311 - Killed sipsak functionality
 # 261217-0945 - Updated variable filtering
+# 261217-1028 - Added active user-lead check for updateDISPO and updateLEAD actions
 #
 
-$version = '2.14-465';
-$build = '261217-0945';
+$version = '2.14-466';
+$build = '261217-1028';
 $php_script = 'vdc_db_query.php';
 $mel=1;					# Mysql Error Log enabled = 1
 $mysql_log_count=10001;
@@ -15228,6 +15229,26 @@ if ($ACTION == 'updateDISPO')
 		exit;
 		}
 
+	$lead_call_active=0;
+	$stmt = "SELECT count(*) FROM vicidial_live_agents where lead_id='$lead_id' and user='$user';";
+	if ($non_latin > 0) {$rslt=mysql_to_mysqli("SET NAMES 'UTF8'", $link);}
+	$rslt=mysql_to_mysqli($stmt, $link);
+		if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00XXX',$user,$server_ip,$session_name,$one_mysql_log);}
+	if ($DB) {echo "$stmt\n";}
+	$lead_call_ct = mysqli_num_rows($rslt);
+	if ($lead_call_ct > 0)
+		{
+		$row=mysqli_fetch_row($rslt);
+		$lead_call_active =	$row[0];
+		}
+	if ($lead_call_active < 1)
+		{
+		echo _QXZ("ERROR: user does not have lead on screen lead_id %1s",0,'',$lead_id)."\n";
+		$stage = "USER-LEAD-ACTIVE-ERROR";
+		if ($SSagent_debug_logging > 0) {vicidial_ajax_log($NOW_TIME,$startMS,$link,$ACTION,$php_script,$user,$stage,$lead_id,$session_name,$stmt);}
+		exit;
+		}
+
 	$user_group='';
 	$stmt="SELECT user_group,max_inbound_filter_enabled,max_inbound_filter_ingroups,max_inbound_filter_statuses,max_inbound_filter_min_sec,max_inbound_calls,inbound_credits FROM vicidial_users where user='$user' LIMIT 1;";
 	$rslt=mysql_to_mysqli($stmt, $link);
@@ -18798,6 +18819,26 @@ if ($ACTION == 'updateLEAD')
 		}
 	else
 		{
+		$lead_call_active=0;
+		$stmt = "SELECT count(*) FROM vicidial_live_agents where lead_id='$lead_id' and user='$user';";
+		if ($non_latin > 0) {$rslt=mysql_to_mysqli("SET NAMES 'UTF8'", $link);}
+		$rslt=mysql_to_mysqli($stmt, $link);
+			if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'00XXX',$user,$server_ip,$session_name,$one_mysql_log);}
+		if ($DB) {echo "$stmt\n";}
+		$lead_call_ct = mysqli_num_rows($rslt);
+		if ($lead_call_ct > 0)
+			{
+			$row=mysqli_fetch_row($rslt);
+			$lead_call_active =	$row[0];
+			}
+		if ($lead_call_active < 1)
+			{
+			echo _QXZ("ERROR: user does not have lead on screen lead_id %1s",0,'',$lead_id)."\n";
+			$stage = "USER-LEAD-ACTIVE-ERROR";
+			if ($SSagent_debug_logging > 0) {vicidial_ajax_log($NOW_TIME,$startMS,$link,$ACTION,$php_script,$user,$stage,$lead_id,$session_name,$stmt);}
+			exit;
+			}
+
 		$stmt = "SELECT disable_alter_custdata,disable_alter_custphone FROM vicidial_campaigns where campaign_id='$campaign'";
 		if ($non_latin > 0) {$rslt=mysql_to_mysqli("SET NAMES 'UTF8'", $link);}
 		$rslt=mysql_to_mysqli($stmt, $link);
