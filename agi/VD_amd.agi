@@ -76,10 +76,11 @@
 # 260527-0902 - Updates for ViciAMD
 # 260620-1430 - Added amd_status_map feature
 # 260917-1529 - Fix for calls with improper calleridname
+# 261216-2157 - Variable filtering fixes
 #
 
 $script = 'VD_amd.agi';
-$build = '260917-1529';
+$build = '261216-2157';
 
 $A = 1;		# set to 1 for AMD output messages mode
 $AMD_LOG = 3;	# set to 1 for logfile and 2 forDB log, 3 for both
@@ -231,6 +232,15 @@ while(<STDIN>)
 	if (/^agi_calleridname\:\s+(.*)$/)	{$calleridname = $1;}
 	}
 
+$callerid =~ s/\'|\\|;//gi;
+$calleridname =~ s/\'|\\|;//gi;
+$extension =~ s/\'|\"|\\|;//gi;
+$uniqueid =~ s/[^-\.\_0-9a-zA-Z]//gi;
+$unique_id =~ s/[^-\.\_0-9a-zA-Z]//gi;
+$channel =~ s/[^-\/@;:\.\_0-9a-zA-Z]//gi;
+$type =~ s/[^-\_0-9a-zA-Z]//gi;
+$priority =~ s/[^-\_0-9a-zA-Z]//gi;
+
 # extension variables if set: 8320*TESTCAMP*1*9998888112*194239
 if ($extension =~ /\*/)
 	{
@@ -309,10 +319,10 @@ $AMDCAUSE =	$AGI->get_variable(AMDCAUSE);
 $AMDSTATS =	$AGI->get_variable(AMDSTATS);
 $AMDMINLEN = $AGI->get_variable(AMDMINLEN);
 # sanitize dialplan variables
-$AMDSTATUS =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;|\r|\n//gi;
-$AMDCAUSE =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;|\r|\n//gi;
-$AMDSTATS =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;|\r|\n//gi;
-$AMDMINLEN =~ s/\'|\"|\\\\|\\\|\\|\\;|\\\;|\;|;|\r|\n//gi;
+$AMDSTATUS =~ s/\'|\"|\\|;|\r|\n//gi;
+$AMDCAUSE =~ s/\'|\"|\\|;|\r|\n//gi;
+$AMDSTATS =~ s/\'|\"|\\|;|\r|\n//gi;
+$AMDMINLEN =~ s/\'|\"|\\|;|\r|\n//gi;
 
 $AMDRESPONSE = $AMDCAUSE;
 $AMDRESPONSE =~ s/-.*//gi;
@@ -1232,6 +1242,12 @@ else
 				{
 				# Request URL as '$TTS_text'
 				$parse_url = $TTS_text;
+				$parse_url =~ s/"/%22/gi;
+				$parse_url =~ s/`/%60/gi;
+				$parse_url =~ s/\\/%5C/gi;
+				$parse_url =~ s/\|/%7C/gi;
+				$parse_url =~ s/\+/%2B/gi;
+				$parse_url =~ s/ /+/gi;
 
 				### insert a new url log entry
 				$SQL_log = "$parse_url";
@@ -1250,8 +1266,8 @@ else
 				$sthA->finish();
 
 				$url = $parse_url;
-				$url =~ s/'/\\'/gi;
-				$url =~ s/"/\\"/gi;
+				$url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+				$url =~ s/([<>\$!])/\\$1/g;
 
 				$temp_OUTPUT_file = $PATHsounds . "/tts/FHG$US$TTS_lead_id$US$now_date_epoch";
 				$temp_OUTPUT_fileWAV = $temp_OUTPUT_file . ".wav";
@@ -1279,7 +1295,7 @@ else
 					}
 
 				# request the web URL
-				`$wgetbin --no-check-certificate --output-document=$temp_OUTPUT_fileWAV --output-file=/tmp/ASUBtmpF$US$url_id$US$now_date_epoch $url `;
+				`$wgetbin --no-check-certificate --output-document=$temp_OUTPUT_fileWAV --output-file=/tmp/ASUBtmpF$US$url_id$US$now_date_epoch -- "$url" `;
 
 				# reconnect to the database to log response and response time
 				$dbhA = DBI->connect("DBI:mysql:$VARDB_database:$VARDB_server:$VARDB_port", "$VARDB_user", "$VARDB_pass")

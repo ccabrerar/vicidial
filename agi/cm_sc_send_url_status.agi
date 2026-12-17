@@ -26,10 +26,11 @@
 # fields as well as the talk_time, talk_time_min and ivr_time fields that are 
 # also available, it will all use the last vicidial_agent_log entry for it's values.
 #
-# Copyright (C) 2023  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # changes:
 # 230531-1117 - First build (based on cm_sc_send_url.agi)
+# 261216-2131 - Fix for variable filtering issue
 #
 
 $script = 'cm_sc_send_url_status.agi';
@@ -131,9 +132,9 @@ $extension =~ s/\'|\"|\\|;//gi;
 
 if ($calleridname =~ /^V\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d|^Y\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d|^M\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d/)
 	{
+	$calleridname =~ s/\"//gi;
+	$calleridname =~ s/ .*//gi;
 	$callerid = $calleridname;
-	$callerid =~ s/\"//gi;
-	$callerid =~ s/ .*//gi;
 	$CIDlead_id = $callerid;
 	$CIDlead_id = substr($CIDlead_id, 10, 10);
 	$CIDlead_id = ($CIDlead_id + 0);
@@ -204,6 +205,9 @@ if (length($ARGV[0])>1)
 	$url_method = 		$ARGV_vars[1];
 	$new_status = 		$ARGV_vars[2];
 	if ( ($url_method !~ /POST/) && (length($url_method) > 0) ) {$url_method='';}
+	$container_id =~ s/\'|\"|\\|;| //gi;
+	$url_method =~ s/\'|\"|\\|;| //gi;
+	$new_status =~ s/[^\p{L}\p{N}_-]//gi;
 	}
 
 $no_container=0;
@@ -255,7 +259,7 @@ $launch .= " --campaign=0";
 $launch .= " --uniqueid=" . $uniqueid;
 $launch .= " --alt_dial=MAIN";
 $launch .= " --call_id=" . $calleridname;
-$launch .= " --list_id=" . $list_id;
+$launch .= " --list_id=";
 $launch .= " --function=SC_CALL_URL$url_method";
 $launch .= " --container=" . $container_id;
 
