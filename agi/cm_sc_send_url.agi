@@ -21,10 +21,11 @@
 # fields as well as the talk_time, talk_time_min and ivr_time fields that are 
 # also available will all use the last vicidial_agent_log entry for it's values.
 #
-# Copyright (C) 2017  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # changes:
 # 170202-2339 - First build
+# 261216-2130 - Fix for variable filtering issue
 #
 
 $script = 'cm_sc_send_url.agi';
@@ -126,9 +127,9 @@ $extension =~ s/\'|\"|\\|;//gi;
 
 if ($calleridname =~ /^V\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d|^Y\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d|^M\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d/)
 	{
+	$calleridname =~ s/\"//gi;
+	$calleridname =~ s/ .*//gi;
 	$callerid = $calleridname;
-	$callerid =~ s/\"//gi;
-	$callerid =~ s/ .*//gi;
 	$CIDlead_id = $callerid;
 	$CIDlead_id = substr($CIDlead_id, 10, 10);
 	$CIDlead_id = ($CIDlead_id + 0);
@@ -194,6 +195,7 @@ if (length($ARGV[0])>1)
 	@ARGV_vars = split(/---/, $ARGV[0]);
 
 	$container_id = 	$ARGV_vars[0];
+	$container_id =~ s/\'|\"|\\|;| //gi;
 	}
 
 $no_container=0;
@@ -245,7 +247,7 @@ $launch .= " --campaign=0";
 $launch .= " --uniqueid=" . $uniqueid;
 $launch .= " --alt_dial=MAIN";
 $launch .= " --call_id=" . $calleridname;
-$launch .= " --list_id=" . $list_id;
+$launch .= " --list_id=";
 $launch .= " --function=SC_CALL_URL";
 $launch .= " --container=" . $container_id;
 

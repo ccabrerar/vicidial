@@ -35,6 +35,7 @@
 # 130716-1315 - First build based upon agi-phone_monitor.agi
 # 130925-1823 - Added variable filter to prevent DID SQL injection attack
 # 191120-0835 - Added RANDOM option, issue #1110
+# 261216-2214 - Fix for variable filtering
 #
 
 &get_time_now;
@@ -171,10 +172,14 @@ while(<STDIN>)
 	if (/^agi_callerid\:\s+(.*)$/)		{$callerid = $1;}
 	if (/^agi_calleridname\:\s+(.*)$/)	{$calleridname = $1;}
 	}
-
 $callerid =~ s/\'|\\|;//gi;
 $calleridname =~ s/\'|\\|;//gi;
 $extension =~ s/\'|\"|\\|;//gi;
+$uniqueid =~ s/[^-\.\_0-9a-zA-Z]//gi;
+$unique_id =~ s/[^-\.\_0-9a-zA-Z]//gi;
+$channel =~ s/[^-\/@;:\.\_0-9a-zA-Z]//gi;
+$type =~ s/[^-\_0-9a-zA-Z]//gi;
+$priority =~ s/[^-\_0-9a-zA-Z]//gi;
 
 if ( ($callerid =~ /\".*\"/) && ( (!$calleridname) or ($calleridname =~ /unknown/) ) )
 	{
@@ -216,7 +221,7 @@ if ($calleridname =~ /^AGMON/)
 	$user_REDIRECT=0;
 	if ($user_phone =~ /REDIRECT/)
 		{$user_REDIRECT++;}
-	$stmtA = "SELECT channel,server_ip,user_phone,api_log,barge_listen,prepop_id,campaigns_limit,users_list,context FROM vicidial_monitor_calls where callerid='$calleridname';";
+	$stmtA = "SELECT channel,server_ip,user_phone,api_log,barge_listen,prepop_id,campaigns_limit,users_list,context FROM vicidial_monitor_calls where callerid=\"$calleridname\";";
 	$sthA = $dbhA->prepare($stmtA) or die "preparing: ",$dbhA->errstr;
 	$sthA->execute or die "executing: $stmtA ", $dbhA->errstr;
 	$sthArows=$sthA->rows;
@@ -335,7 +340,7 @@ while ( ($entry_chances < 3) && ($VALID_login < 1) )
 		{
 		if ($api_log =~ /Y/)
 			{
-			$stmtA="INSERT INTO vicidial_api_log set user='$calleridname',agent_user='$PIN_number',function='phone_monitor',value='',result='ERROR',result_reason='No user found',source='monitor',data='$calleridname|$callerid',api_date='$now_date',api_script='$script',run_time='0';";
+			$stmtA="INSERT INTO vicidial_api_log set user=\"$calleridname\",agent_user='$PIN_number',function='phone_monitor',value='',result='ERROR',result_reason='No user found',source='monitor',data=\"$calleridname|$callerid\",api_date='$now_date',api_script='$script',run_time='0';";
 			$affected_rows = $dbhA->do($stmtA);
 			if ($AGILOG) {$agi_string = "API LOG INSERT $affected_rows|$stmtA|";   &agi_output;}
 			}
@@ -429,7 +434,7 @@ else
 
 		if ($api_log =~ /Y/)
 			{
-			$stmtA="INSERT INTO vicidial_api_log set user='$calleridname',agent_user='$PIN_number',function='phone_monitor',value='',result='ERROR',result_reason='Inactive Login',source='monitor',data='$calleridname|$callerid',api_date='$now_date',api_script='$script',run_time='0';";
+			$stmtA="INSERT INTO vicidial_api_log set user=\"$calleridname\",agent_user='$PIN_number',function='phone_monitor',value='',result='ERROR',result_reason='Inactive Login',source='monitor',data=\"$calleridname|$callerid\",api_date='$now_date',api_script='$script',run_time='0';";
 			$affected_rows = $dbhA->do($stmtA);
 			if ($AGILOG) {$agi_string = "API LOG INSERT $affected_rows|$stmtA|";   &agi_output;}
 			}
@@ -501,12 +506,12 @@ else
 
 		if ($api_log =~ /Y/)
 			{
-			$stmtA="INSERT INTO vicidial_api_log set user='$orig_callerid',agent_user='$PIN_number',function='phone_monitor',value='',result='SUCCESS',result_reason='',source='monitor',data='$VDADconf_exten|$VDADextension|$VDADserver_ip|$calleridname|$callerid',api_date='$now_date',api_script='$script',run_time='0';";
+			$stmtA="INSERT INTO vicidial_api_log set user='$orig_callerid',agent_user='$PIN_number',function='phone_monitor',value='',result='SUCCESS',result_reason='',source='monitor',data=\"$VDADconf_exten|$VDADextension|$VDADserver_ip|$calleridname|$callerid\",api_date='$now_date',api_script='$script',run_time='0';";
 			$affected_rows = $dbhA->do($stmtA);
 			if ($AGILOG) {$agi_string = "API LOG INSERT $affected_rows|$stmtA|";   &agi_output;}
 			}
 
-		$stmtA="INSERT INTO vicidial_monitor_log set server_ip='$VARserver_ip',callerid='$calleridname',channel='$channel',context='$context',uniqueid='$uniqueid',monitor_time=NOW(),user='$PIN_number',campaign_id='$VDADcampaign_id';";
+		$stmtA="INSERT INTO vicidial_monitor_log set server_ip='$VARserver_ip',callerid=\"$calleridname\",channel='$channel',context='$context',uniqueid='$uniqueid',monitor_time=NOW(),user='$PIN_number',campaign_id='$VDADcampaign_id';";
 		$affected_rows = $dbhA->do($stmtA);
 		if ($AGILOG) {$agi_string = "MONITOR LOG INSERT $affected_rows|$stmtA|";   &agi_output;}
 
@@ -589,6 +594,7 @@ sub user_phone_gather
 			$sox_cmd .= " /var/lib/asterisk/sounds/silence.wav /var/lib/asterisk/sounds/user.gsm /var/lib/asterisk/sounds/unavailable.gsm";
 			}
 
+		$calleridname =~ s/\"| //gi;
 		$sox_cmd .= " /var/lib/asterisk/sounds/mtemp/$calleridname$gsm";
 		if ($AGILOG) {$agi_string = "SoX CLI: |$i|$sox_cmd|";   &agi_output;}
 		@sox_cmd_output = `$sox_cmd`;

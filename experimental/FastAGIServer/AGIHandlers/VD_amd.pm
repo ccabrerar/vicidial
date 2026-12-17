@@ -1260,6 +1260,12 @@ sub run {
 					{
 					# Request URL as '$TTS_text'
 					$parse_url = $TTS_text;
+					$parse_url =~ s/"/%22/gi;
+					$parse_url =~ s/`/%60/gi;
+					$parse_url =~ s/\\/%5C/gi;
+					$parse_url =~ s/\|/%7C/gi;
+					$parse_url =~ s/\+/%2B/gi;
+					$parse_url =~ s/ /+/gi;
 
 					### insert a new url log entry
 					$SQL_log = "$parse_url";
@@ -1278,8 +1284,8 @@ sub run {
 					$sthA->finish();
 
 					$url = $parse_url;
-					$url =~ s/'/\\'/gi;
-					$url =~ s/"/\\"/gi;
+					$url =~ s/[^\p{L}\p{N}\-._~:\/?#&\[\]\@!\$()*+,;=%']//g;
+					$url =~ s/([<>\$!])/\\$1/g;
 
 					$temp_OUTPUT_file = $PATHsounds . "/tts/FHG$US$TTS_lead_id$US$now_date_epoch";
 					$temp_OUTPUT_fileWAV = $temp_OUTPUT_file . ".wav";
@@ -1307,7 +1313,7 @@ sub run {
 						}
 
 					# request the web URL
-					`$wgetbin --no-check-certificate --output-document=$temp_OUTPUT_fileWAV --output-file=/tmp/ASUBtmpF$US$url_id$US$now_date_epoch $url `;
+					`$wgetbin --no-check-certificate --output-document=$temp_OUTPUT_fileWAV --output-file=/tmp/ASUBtmpF$US$url_id$US$now_date_epoch -- "$url" `;
 
 					# reconnect to the database to log response and response time
 					$dbhA = DBI->connect("DBI:mysql:$VARDB_database:$VARDB_server:$VARDB_port", "$VARDB_user", "$VARDB_pass")
