@@ -1,7 +1,7 @@
 <?php
 # timeclock_edit.php
 # 
-# Copyright (C) 2022  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 #
@@ -20,6 +20,7 @@
 # 160329-1610 - Fix for DST time and editing entries
 # 170409-1539 - Added IP List validation code
 # 220226-1726 - Added allow_web_debug system setting
+# 261217-2200 - Fix for permissions issues
 #
 
 header ("Content-type: text/html; charset=utf-8");
@@ -159,7 +160,7 @@ if ( ($auth_message == 'GOOD') or ($auth_message == '2FA') )
 
 if ($auth > 0)
 	{
-	$stmt="SELECT count(*) from vicidial_users where user='$PHP_AUTH_USER' and user_level > 7 and view_reports='1';";
+	$stmt="SELECT count(*) from vicidial_users where user='$PHP_AUTH_USER' and user_level > 7 and view_reports='1' and modify_timeclock_log='1';";
 	if ($DB) {echo "|$stmt|\n";}
 	$rslt=mysql_to_mysqli($stmt, $link);
 	$row=mysqli_fetch_row($rslt);
@@ -167,7 +168,7 @@ if ($auth > 0)
 
 	if ($reports_auth < 1)
 		{
-		$VDdisplayMESSAGE = _QXZ("You are not allowed to view reports");
+		$VDdisplayMESSAGE = _QXZ("You are not allowed to edit timeclock records");
 		Header ("Content-type: text/html; charset=utf-8");
 		echo "$VDdisplayMESSAGE: |$PHP_AUTH_USER|$auth_message|\n";
 		exit;
@@ -196,17 +197,26 @@ else
 	exit;
 	}
 
-$stmt="SELECT full_name,modify_timeclock_log from vicidial_users where user='$PHP_AUTH_USER';";
+$stmt="SELECT full_name,modify_timeclock_log,user_group from vicidial_users where user='$PHP_AUTH_USER';";
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
 $LOGfullname =				$row[0];
 $modify_timeclock_log =		$row[1];
+$LOGuser_group =			$row[2];
 
-$stmt="SELECT full_name,user_group from vicidial_users where user='" . mysqli_real_escape_string($link, $user) . "';";
+$stmt="SELECT admin_viewable_groups from vicidial_user_groups where user_group='$LOGuser_group';";
+if ($DB) {echo "|$stmt|\n";}
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
-$full_name = $row[0];
-$user_group = $row[1];
+$LOGadmin_viewable_groups =		$row[0];
+
+$LOGadmin_viewable_groupsSQL='';
+if ( (!preg_match('/\-\-ALL\-\-/i',$LOGadmin_viewable_groups)) and (strlen($LOGadmin_viewable_groups) > 3) )
+	{
+	$rawLOGadmin_viewable_groupsSQL = preg_replace("/ -/",'',$LOGadmin_viewable_groups);
+	$rawLOGadmin_viewable_groupsSQL = preg_replace("/ /","','",$rawLOGadmin_viewable_groupsSQL);
+	$LOGadmin_viewable_groupsSQL = "and user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
+	}
 
 $stmt="SELECT event,tcid_link from vicidial_timeclock_log where timeclock_id='" . mysqli_real_escape_string($link, $timeclock_id) . "';";
 $rslt=mysql_to_mysqli($stmt, $link);
@@ -290,6 +300,24 @@ if ($invalid_record < 1)
 	$user=$LOGINuser;
 	}
 
+$stmt="SELECT full_name,user_group from vicidial_users where user='" . mysqli_real_escape_string($link, $user) . "' $LOGadmin_viewable_groupsSQL;";
+$rslt=mysql_to_mysqli($stmt, $link);
+if ($DB) {echo "$stmt\n";}
+$tc_user_to_print = mysqli_num_rows($rslt);
+if ($tc_user_to_print > 0)
+	{
+	$row=mysqli_fetch_row($rslt);
+	$full_name = $row[0];
+	$user_group = $row[1];
+	}
+else
+	{
+	$VDdisplayMESSAGE = _QXZ("This user cannot be displayed");
+	Header ("Content-type: text/html; charset=utf-8");
+	echo "$VDdisplayMESSAGE: |$PHP_AUTH_USER|$auth_message|\n";
+	exit;
+	}
+
 
 
 ?>
@@ -338,7 +366,7 @@ echo "<TR BGCOLOR=\"#F0F5FE\"><TD ALIGN=LEFT COLSPAN=2><FONT FACE=\"ARIAL,HELVET
 
 if ( ($invalid_record < 1) or (strlen($timeclock_id)<1) )
 	{
-	if ($stage == "edit_TC_log")
+	if ( ($modify_timeclock_log > 0) and ($stage == "edit_TC_log") )
 		{
 		$log_time = ($LOGOUTepoch - $LOGINepoch);
 		$NEXTevent_epoch = $StarTtimE;
