@@ -1,7 +1,7 @@
 <?php
 # admin_amm_multi.php
 # 
-# Copyright (C) 2022  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # this screen will control the *amd* settings needed when the Campaign setting 
 # "AM Message Wildcards" is enabled. This screen allows for multiple messages 
@@ -16,10 +16,11 @@
 # 180618-2300 - Modified calls to audio file chooser function
 # 180924-1606 - Added called_count as field
 # 220222-0817 - Added allow_web_debug system setting
+# 261218-0944 - Permissions fixes
 #
 
-$admin_version = '2.14-7';
-$build = '220222-0817';
+$admin_version = '2.14-8';
+$build = '261218-0944';
 
 require("dbconnect_mysqli.php");
 require("functions.php");
@@ -168,20 +169,44 @@ if ($auth < 1)
 	exit;
 	}
 
-$stmt="SELECT full_name,modify_campaigns,user_level from vicidial_users where user='$PHP_AUTH_USER';";
+$stmt="SELECT full_name,modify_campaigns,user_level,user_group from vicidial_users where user='$PHP_AUTH_USER';";
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
 $LOGfullname =				$row[0];
 $LOGmodify_campaigns =		$row[1];
 $LOGuser_level =			$row[2];
+$LOGuser_group =			$row[3];
 
-if ($LOGmodify_campaigns < 1)
+if ( ($LOGmodify_campaigns < 1) or ($LOGuser_level < 8) )
 	{
 	Header ("Content-type: text/html; charset=utf-8");
 	echo _QXZ("You do not have permissions to modify campaigns")."\n";
 	exit;
 	}
 
+$stmt="SELECT allowed_campaigns,admin_viewable_groups from vicidial_user_groups where user_group='$LOGuser_group';";
+if ($DB) {echo "|$stmt|\n";}
+$rslt=mysql_to_mysqli($stmt, $link);
+$row=mysqli_fetch_row($rslt);
+$LOGallowed_campaigns =			$row[0];
+$LOGadmin_viewable_groups =		$row[2];
+
+if (strlen($LOGadmin_home_url) > 5) {$SSadmin_home_url = $LOGadmin_home_url;}
+$LOGallowed_campaignsSQL='';
+if ( (!preg_match('/\-ALL/i', $LOGallowed_campaigns)) )
+	{
+	$rawLOGallowed_campaignsSQL = preg_replace("/ -/",'',$LOGallowed_campaigns);
+	$rawLOGallowed_campaignsSQL = preg_replace("/ /","','",$rawLOGallowed_campaignsSQL);
+	$LOGallowed_campaignsSQL = "and campaign_id IN('$rawLOGallowed_campaignsSQL')";
+	}
+
+$LOGadmin_viewable_groupsSQL='';
+if ( (!preg_match('/\-\-ALL\-\-/i',$LOGadmin_viewable_groups)) and (strlen($LOGadmin_viewable_groups) > 3) )
+	{
+	$rawLOGadmin_viewable_groupsSQL = preg_replace("/ -/",'',$LOGadmin_viewable_groups);
+	$rawLOGadmin_viewable_groupsSQL = preg_replace("/ /","','",$rawLOGadmin_viewable_groupsSQL);
+	$LOGadmin_viewable_groupsSQL = "and user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
+	}
 
 ##### BEGIN Set variables to make header show properly #####
 $ADD =					'31';
@@ -217,19 +242,19 @@ if ($entry_type == 'campaign')
 	{
 	$ADD =					'31';
 	$hh =					'campaigns';
-	$stmt_name="SELECT campaign_name from vicidial_campaigns where campaign_id='$campaign_id';";
+	$stmt_name="SELECT campaign_name from vicidial_campaigns where campaign_id='$campaign_id' $LOGallowed_campaignsSQL;";
 	$mod_link = "ADD=$ADD&campaign_id=";
 	$event_section = 'CAMPAIGNS';
-	$stmt="SELECT count(*) from vicidial_campaigns where campaign_id='$campaign_id' and am_message_wildcards='Y';";
+	$stmt="SELECT count(*) from vicidial_campaigns where campaign_id='$campaign_id' and am_message_wildcards='Y' $LOGallowed_campaignsSQL;";
 	}
 elseif ($entry_type == 'ingroup')
 	{
 	$ADD =					'3111';
 	$hh =					'ingroups';
-	$stmt_name="SELECT group_name from vicidial_inbound_groups where group_id='$campaign_id';";
+	$stmt_name="SELECT group_name from vicidial_inbound_groups where group_id='$campaign_id' $LOGadmin_viewable_groupsSQL;";
 	$mod_link = "ADD=$ADD&group_id=";
 	$event_section = 'INGROUPS';
-	$stmt="SELECT count(*) from vicidial_inbound_groups where group_id='$campaign_id' and am_message_wildcards='Y';";
+	$stmt="SELECT count(*) from vicidial_inbound_groups where group_id='$campaign_id' and am_message_wildcards='Y' $LOGadmin_viewable_groupsSQL;";
 	}
 else
 	{
@@ -237,10 +262,15 @@ else
 	exit;
 	}
 
+$camp_multi='';
 if ($DB) {echo "|$stmt|\n";}
 $rslt=mysql_to_mysqli($stmt, $link);
-$row=mysqli_fetch_row($rslt);
-$camp_multi=$row[0];
+$camp_to_print = mysqli_num_rows($rslt);
+if ($camp_to_print > 0)
+	{
+	$row=mysqli_fetch_row($rslt);
+	$camp_multi=$row[0];
+	}
 
 $camp_name='';
 $rslt=mysql_to_mysqli($stmt_name, $link);
