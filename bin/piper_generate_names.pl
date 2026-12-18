@@ -7,10 +7,11 @@
 #	in the "tts/" sounds file. Option for separate sub-folder
 #
 #
-# Copyright (C) 2025  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 # 251104-0908 - First build
+# 261217-2004 - Variable filtering
 #
 
 # default path to astguiclient configuration file:
@@ -186,7 +187,8 @@ while ($sthArowsCRASH > $i)
 	$Afist_name = $temp_order_name;
 
 	$CLIfirst_name = $Afist_name;
-	$CLIfirst_name =~ s/ /\\ /gi;
+	$CLIfirst_name =~ s/[^\p{L}\p{N}\- ]//g;
+	$CLIfirst_name =~ s/-| /\\ /gi;
 
 	if($DBX){print STDERR "lead piper generate: |$i|$Alead_id|$Afist_name|$CLIfirst_name| \n";}
 
