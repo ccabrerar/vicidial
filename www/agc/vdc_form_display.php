@@ -57,10 +57,11 @@
 # 230518-1053 - Added in-group and campaign custom fields 1-5, for script/webform/dispo-call-url use
 # 260302-1413 - Code updates for PHP8 compatibility
 # 261205-0810 - Added custom 6-10 for campaigns and in-groups
+# 261217-2233 - Fix for variable filtering
 #
 
-$version = '2.14-47';
-$build = '261205-0810';
+$version = '2.14-48';
+$build = '261217-2233';
 $php_script = 'vdc_form_display.php';
 
 require_once("dbconnect_mysqli.php");
@@ -766,7 +767,7 @@ if ($stage=='SUBMIT')
 				elseif (isset($_POST["$field_name_id"]))	{$form_field_value=$_POST["$field_name_id"];}
 			$form_field_value = preg_replace("/\"/","",$form_field_value);	// remove double-quote
 			$form_field_value = preg_replace("/\\b/","",$form_field_value);	// remove backspaces
-			$form_field_value = preg_replace("/\\\\$/","",$form_field_value);	// remove end backslashes
+			$form_field_value = preg_replace("/\\\\+$/","",$form_field_value);	// remove all end backslashes
 
 			if ( ($A_field_type[$o]=='MULTI') or ($A_field_type[$o]=='CHECKBOX') or ($A_field_type[$o]=='RADIO') )
 				{
