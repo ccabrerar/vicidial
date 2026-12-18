@@ -1,7 +1,7 @@
 <?php
 # admin_campaign_multi_alt.php
 # 
-# Copyright (C) 2022  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # this screen will control the campaign settings needed for alternate number 
 # dialing using multiple leads with the same account number and different phone 
@@ -22,10 +22,11 @@
 # 170409-1535 - Added IP List validation code
 # 180329-1344 - Added screen colors
 # 220222-0902 - Added allow_web_debug system setting
+# 261218-0941 - Permissions fixes
 #
 
-$admin_version = '2.14-12';
-$build = '220222-0902';
+$admin_version = '2.14-13';
+$build = '261218-0941';
 
 require("dbconnect_mysqli.php");
 require("functions.php");
@@ -144,25 +145,47 @@ if ($auth < 1)
 	exit;
 	}
 
-$stmt="SELECT full_name,modify_campaigns,user_level from vicidial_users where user='$PHP_AUTH_USER';";
+$stmt="SELECT full_name,modify_campaigns,user_level,user_group from vicidial_users where user='$PHP_AUTH_USER';";
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
 $LOGfullname =				$row[0];
 $LOGmodify_campaigns =		$row[1];
 $LOGuser_level =			$row[2];
+$LOGuser_group =			$row[3];
 
-if ($LOGmodify_campaigns < 1)
+if ( ($LOGmodify_campaigns < 1) or ($LOGuser_level < 8) )
 	{
 	Header ("Content-type: text/html; charset=utf-8");
 	echo _QXZ("You do not have permissions to modify campaigns")."\n";
 	exit;
 	}
 
-$stmt="SELECT count(*) from vicidial_campaigns where campaign_id='$campaign_id' and auto_alt_dial='MULTI_LEAD';";
+$stmt="SELECT allowed_campaigns,admin_viewable_groups from vicidial_user_groups where user_group='$LOGuser_group';";
 if ($DB) {echo "|$stmt|\n";}
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
-$camp_multi=$row[0];
+$LOGallowed_campaigns =			$row[0];
+$LOGadmin_viewable_groups =		$row[2];
+
+if (strlen($LOGadmin_home_url) > 5) {$SSadmin_home_url = $LOGadmin_home_url;}
+$LOGallowed_campaignsSQL='';
+if ( (!preg_match('/\-ALL/i', $LOGallowed_campaigns)) )
+	{
+	$rawLOGallowed_campaignsSQL = preg_replace("/ -/",'',$LOGallowed_campaigns);
+	$rawLOGallowed_campaignsSQL = preg_replace("/ /","','",$rawLOGallowed_campaignsSQL);
+	$LOGallowed_campaignsSQL = "and campaign_id IN('$rawLOGallowed_campaignsSQL')";
+	}
+
+$camp_multi='';
+$stmt="SELECT count(*) from vicidial_campaigns where campaign_id='$campaign_id' and auto_alt_dial='MULTI_LEAD' $LOGallowed_campaignsSQL;";
+if ($DB) {echo "|$stmt|\n";}
+$rslt=mysql_to_mysqli($stmt, $link);
+$camp_to_print = mysqli_num_rows($rslt);
+if ($camp_to_print > 0)
+	{
+	$row=mysqli_fetch_row($rslt);
+	$camp_multi=$row[0];
+	}
 
 ?>
 <html>
