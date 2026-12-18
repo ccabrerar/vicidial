@@ -273,6 +273,7 @@
 # 260729-0102 - Added address2 variable population
 # 261203-1034 - Fix for special characters in URL variables
 # 261210-2109 - Added city variable population
+# 261217-1919 - Added input variable filtering
 #
 
 $script = 'agi-VDAD_ALL_inbound.agi';
@@ -534,12 +535,21 @@ while(<STDIN>)
 	if (/^agi_callerid\:\s+(.*)$/)		{$callerid = $1;}
 	if (/^agi_calleridname\:\s+(.*)$/)	{$calleridname = $1;}
 	}
-$callerid =~ s/\'|\\|;//gi;
-$calleridname =~ s/\'|\\|;//gi;
+$callerid =~ s/[^\p{L}\p{N}\-_*#\[\],. \"]//gi;
+$calleridname =~ s/[^\p{L}\p{N}\-_*#\[\],. \"]//gi;
 $extension =~ s/\'|\"|\\|;//gi;
+$agi_called_ext = $extension;
+$uniqueid =~ s/[^-\.\_0-9a-zA-Z]//gi;
+$unique_id =~ s/[^-\.\_0-9a-zA-Z]//gi;
+$channel =~ s/[^-\/@;:\.\_0-9a-zA-Z]//gi;
+$type =~ s/[^-\_0-9a-zA-Z]//gi;
+$priority =~ s/[^-\_0-9a-zA-Z]//gi;
 
 if ($calleridname =~ /^V\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d|^Y\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d/)
-	{$callerid = $calleridname;}
+	{
+	$calleridname =~ s/\"//gi;
+	$callerid = $calleridname;
+	}
 
 if ( ($callerid =~ /\".*\"/) && ( (!$calleridname) or ($calleridname =~ /unknown/) ) )
 	{
@@ -553,11 +563,18 @@ if ($callerid !~ /^V\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d|^Y\d\d\d\d\d\d\d\d\d\
 	$callerid =~ s/\D|\'//gi;
 	$calleridname =~ s/unknown|\'//gi;
 	if ( (!$callerid) or ($callerid =~ /unknown/) )
-		{$callerid = $calleridname;}
+		{
+		$calleridname =~ s/\"//gi;
+		$callerid = $calleridname;
+		}
 	}
 $prev_callerid = $callerid;
 if ($calleridname =~ /^J\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d\d/)
-	{$prev_callerid = $calleridname;}
+	{
+	$calleridname =~ s/\"//gi;
+	$prev_callerid = $calleridname;
+	}
+$callerid =~ s/\"//gi;
 
 ##### find out if this call is already in the vicidial_log_extended table
 #$VLEcount=0;
@@ -788,10 +805,19 @@ if ($call_handle_method =~ /^CLOSER/)
 
 if ( ($call_handle_method =~ /^CID/) || ($call_handle_method =~ /^VID/) )
 	{
-	if (length($callerid)>0) {$phone_number = $callerid;}
+	if (length($callerid)>0) 
+		{
+		$phone_number = $callerid;
+		$phone_number =~ s/\D//gi;
+		}
 	   else {$phone_number = '';}
-	if (length($calleridname)>0) {$VLcomments = $calleridname;}
-	   else {$VLcomments = '';}
+	if (length($calleridname)>0) 
+		{
+		$calleridname =~ s/\"//gi;
+		$VLcomments = $calleridname;
+		}
+	else 
+		{$VLcomments = '';}
 	}
 
 #	if ($channel =~ /^SIP/) {$channel =~ s/-.*//gi;}
