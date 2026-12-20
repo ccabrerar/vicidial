@@ -3,11 +3,12 @@
 #
 # For as part of new enhanced QC system within VICIdial
 #
-# Copyright (C) 2022  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES:
 # 210309-1645 - First build
 # 220224-0836 - Added allow_web_debug system setting
+# 261220-0835 - Permissions fix
 #
 
 header ("Content-type: text/html; charset=utf-8");
@@ -130,6 +131,7 @@ $DB=preg_replace("/[^0-9a-zA-Z]/","",$DB);
 $defaultappointment = date("Y-m-d");
 $NOW_TIME = date("Y-m-d H:i:s");
 $STARTtime = date("U");
+$vicidial_list_fields = '|lead_id|entry_date|vendor_lead_code|source_id|list_id|gmt_offset_now|called_since_last_reset|phone_code|phone_number|title|first_name|middle_initial|last_name|address1|address2|address3|city|state|province|postal_code|country_code|gender|date_of_birth|alt_phone|email|security_phrase|comments|called_count|last_local_call_time|rank|owner|';
 
 #############################################
 ##### START SYSTEM_SETTINGS LOOKUP #####
@@ -171,7 +173,7 @@ $qc_log_id = preg_replace("/\<|\>|\'|\"|\\\\|;/",'-',$qc_log_id);
 $qc_status = preg_replace("/\<|\>|\'|\"|\\\\|;/",'-',$qc_status);
 $qc_agent_comments = preg_replace("/\<|\>|\'|\"|\\\\|;/",'-',$qc_agent_comments);
 $qc_manager_comments = preg_replace("/\<|\>|\'|\"|\\\\|;/",'-',$qc_manager_comments);
-$field_name = preg_replace("/\<|\>|\'|\"|\\\\|;/",'-',$field_name);
+$field_name = preg_replace("/\<|\>|\'|\"|\\\\|;| |,|\.|\(|\)/",'-',$field_name);
 $field_value = preg_replace("/\<|\>|\'|\"|\\\\|;/",'-',$field_value);
 $callback_id = preg_replace("/\<|\>|\'|\"|\\\\|;/",'-',$callback_id);
 $recipient = preg_replace("/\<|\>|\'|\"|\\\\|;/",'-',$recipient);
@@ -228,6 +230,49 @@ $LOGmodify_leads =		$rights_row[3];
 $LOGuser_group =		$rights_row[4];
 $VUselected_language =	$rights_row[5];
 
+$stmt="SELECT allowed_campaigns,admin_viewable_groups from vicidial_user_groups where user_group='$LOGuser_group';";
+if ($DB) {echo "|$stmt|\n";}
+$rslt=mysql_to_mysqli($stmt, $link);
+$row=mysqli_fetch_row($rslt);
+$LOGallowed_campaigns =			$row[0];
+$LOGadmin_viewable_groups =		$row[2];
+
+if (strlen($LOGadmin_home_url) > 5) {$SSadmin_home_url = $LOGadmin_home_url;}
+$LOGallowed_campaignsSQL='';
+$LOGallowed_listsSQL='';
+if ( (!preg_match('/\-ALL/i', $LOGallowed_campaigns)) )
+	{
+	$rawLOGallowed_campaignsSQL = preg_replace("/ -/",'',$LOGallowed_campaigns);
+	$rawLOGallowed_campaignsSQL = preg_replace("/ /","','",$rawLOGallowed_campaignsSQL);
+	$LOGallowed_campaignsSQL = "and campaign_id IN('$rawLOGallowed_campaignsSQL')";
+
+	$lists_SQL='';
+	$stmt = "SELECT list_id FROM vicidial_lists where campaign_id IN('$rawLOGallowed_campaignsSQL');";
+	$rslt=mysql_to_mysqli($stmt, $link);
+	#if ($DB) {echo "$stmt\n";}
+	$qm_conf_ct = mysqli_num_rows($rslt);
+	if ($qm_conf_ct > 0)
+		{
+		$row=mysqli_fetch_row($rslt);
+		$lists_SQL .=	"'$row[0]',";
+		}
+	if (strlen($lists_SQL) > 2)
+		{
+		$lists_SQL = preg_replace("/,$/",'',$lists_SQL);
+		$LOGallowed_listsSQL = "and list_id IN($lists_SQL)";
+		}
+	else
+		{$LOGallowed_listsSQL = "and list_id=''";}
+	}
+
+$LOGadmin_viewable_groupsSQL='';
+if ( (!preg_match('/\-\-ALL\-\-/i',$LOGadmin_viewable_groups)) and (strlen($LOGadmin_viewable_groups) > 3) )
+	{
+	$rawLOGadmin_viewable_groupsSQL = preg_replace("/ -/",'',$LOGadmin_viewable_groups);
+	$rawLOGadmin_viewable_groupsSQL = preg_replace("/ /","','",$rawLOGadmin_viewable_groupsSQL);
+	$LOGadmin_viewable_groupsSQL = "and user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
+	}
+
 if ($qc_log_id)
 	{
 	$queue_stmt="select * from quality_control_queue where qc_log_id='$qc_log_id'";
@@ -269,10 +314,16 @@ if ($auth < 1)
 	exit;
 	}
 
-if ( $qc_enabled < 1 )
+if ($qc_enabled < 1)
 	{
 	header ("Content-type: text/html; charset=utf-8");
 	echo _QXZ("QC is not enabled for your user account")."\n";
+	exit;
+	}
+if ($modify_leads < 1)
+	{
+	header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("The permission to modify leads is not enabled for your user account")."\n";
 	exit;
 	}
 
@@ -341,7 +392,7 @@ if ($qc_checkpoint_log_id && $qc_action=="upd_customer") {
 
 if ($qc_action=="check_lead_status" && $modify_date && $lead_id)
 	{
-	$stmt="select * From vicidial_list where lead_id='$lead_id' and modify_date>'$modify_date' limit 1";
+	$stmt="select * From vicidial_list where lead_id='$lead_id' and modify_date>'$modify_date' $LOGallowed_listsSQL limit 1";
 	$rslt=mysql_to_mysqli($stmt, $link);
 	$rslt_str=mysqli_num_rows($rslt)."\n";
 	while ($row=mysqli_fetch_array($rslt))
@@ -396,22 +447,30 @@ if ($qc_action=="log_responses" && $qc_checkpoint_log_id && ($checkpoint_answer 
 
 if ($qc_action=="update_vl_field" && $lead_id && $field_name)
 	{
-	$old_data_stmt="select $field_name from vicidial_list where lead_id='" . mysqli_real_escape_string($link, $lead_id) . "'";
-	$old_data_rslt=mysql_to_mysqli($old_data_stmt, $link);
-	$od_row=mysqli_fetch_row($old_data_rslt);
-	$old_value=$od_row[0];
-
-	$stmt="UPDATE vicidial_list set $field_name='" . mysqli_real_escape_string($link, $field_value) . "' where lead_id='" . mysqli_real_escape_string($link, $lead_id) . "' limit 1";
-	if ($DB) {echo "|$stmt|\n";}
-	$rslt=mysql_to_mysqli($stmt, $link);
-	if (mysqli_affected_rows($link)>0)
+	if (preg_match("/\|$field_name\|/i",$vicidial_list_fields))
 		{
-		$details="----$field_name----\n" . mysqli_real_escape_string($link, $old_value) . " => " . mysqli_real_escape_string($link, $field_value) . "\n";
-		$elapsed_seconds=$STARTtime-$view_epoch;
+		$old_data_stmt="select $field_name from vicidial_list where lead_id='" . mysqli_real_escape_string($link, $lead_id) . "' $LOGallowed_listsSQL";
+		$old_data_rslt=mysql_to_mysqli($old_data_stmt, $link);
+		$od_row=mysqli_fetch_row($old_data_rslt);
+		$old_value=$od_row[0];
 
-		$upd_stmt="UPDATE vicidial_qc_agent_log set details=if(details is null, '$details', CONCAT(details, '$details')), save_datetime='$NOW_TIME', save_epoch='$STARTtime', elapsed_seconds='$elapsed_seconds' where view_epoch='$view_epoch' and lead_id='$lead_id' and qc_log_id='$qc_log_id'";
-		echo $upd_stmt."\n";
-		$upd_rslt=mysql_to_mysqli($upd_stmt, $link);
+		$stmt="UPDATE vicidial_list set $field_name='" . mysqli_real_escape_string($link, $field_value) . "' where lead_id='" . mysqli_real_escape_string($link, $lead_id) . "'  $LOGallowed_listsSQL limit 1";
+		if ($DB) {echo "|$stmt|\n";}
+		$rslt=mysql_to_mysqli($stmt, $link);
+		if (mysqli_affected_rows($link)>0)
+			{
+			$details="----$field_name----\n" . mysqli_real_escape_string($link, $old_value) . " => " . mysqli_real_escape_string($link, $field_value) . "\n";
+			$elapsed_seconds=$STARTtime-$view_epoch;
+
+			$upd_stmt="UPDATE vicidial_qc_agent_log set details=if(details is null, '$details', CONCAT(details, '$details')), save_datetime='$NOW_TIME', save_epoch='$STARTtime', elapsed_seconds='$elapsed_seconds' where view_epoch='$view_epoch' and lead_id='$lead_id' and qc_log_id='$qc_log_id'";
+			echo $upd_stmt."\n";
+			$upd_rslt=mysql_to_mysqli($upd_stmt, $link);
+			}
+		}
+	else
+		{
+		$details="----$field_name----\nERROR => INVALID FIELD NAME\n";
+		$elapsed_seconds=$STARTtime-$view_epoch;
 		}
 	}
 
@@ -453,7 +512,7 @@ if ($qc_action=="update_callback")
 	}
 if ($qc_action=="update_lead_information" && $lead_id) 
 	{
-	$stmt="UPDATE vicidial_list set status='" . mysqli_real_escape_string($link, $status) . "',title='" . mysqli_real_escape_string($link, $title) . "',first_name='" . mysqli_real_escape_string($link, $first_name) . "',middle_initial='" . mysqli_real_escape_string($link, $middle_initial) . "',last_name='" . mysqli_real_escape_string($link, $last_name) . "',address1='" . mysqli_real_escape_string($link, $address1) . "',address2='" . mysqli_real_escape_string($link, $address2) . "',address3='" . mysqli_real_escape_string($link, $address3) . "',city='" . mysqli_real_escape_string($link, $city) . "',state='" . mysqli_real_escape_string($link, $state) . "',province='" . mysqli_real_escape_string($link, $province) . "',postal_code='" . mysqli_real_escape_string($link, $postal_code) . "',country_code='" . mysqli_real_escape_string($link, $country_code) . "',alt_phone='" . mysqli_real_escape_string($link, $alt_phone) . "',phone_number='$phone_number',phone_code='$phone_code',email='" . mysqli_real_escape_string($link, $email) . "',security_phrase='" . mysqli_real_escape_string($link, $security) . "',comments='" . mysqli_real_escape_string($link, $comments) . "',rank='" . mysqli_real_escape_string($link, $rank) . "',owner='" . mysqli_real_escape_string($link, $owner) . "' where lead_id='" . mysqli_real_escape_string($link, $lead_id) . "'";
+	$stmt="UPDATE vicidial_list set status='" . mysqli_real_escape_string($link, $status) . "',title='" . mysqli_real_escape_string($link, $title) . "',first_name='" . mysqli_real_escape_string($link, $first_name) . "',middle_initial='" . mysqli_real_escape_string($link, $middle_initial) . "',last_name='" . mysqli_real_escape_string($link, $last_name) . "',address1='" . mysqli_real_escape_string($link, $address1) . "',address2='" . mysqli_real_escape_string($link, $address2) . "',address3='" . mysqli_real_escape_string($link, $address3) . "',city='" . mysqli_real_escape_string($link, $city) . "',state='" . mysqli_real_escape_string($link, $state) . "',province='" . mysqli_real_escape_string($link, $province) . "',postal_code='" . mysqli_real_escape_string($link, $postal_code) . "',country_code='" . mysqli_real_escape_string($link, $country_code) . "',alt_phone='" . mysqli_real_escape_string($link, $alt_phone) . "',phone_number='$phone_number',phone_code='$phone_code',email='" . mysqli_real_escape_string($link, $email) . "',security_phrase='" . mysqli_real_escape_string($link, $security) . "',comments='" . mysqli_real_escape_string($link, $comments) . "',rank='" . mysqli_real_escape_string($link, $rank) . "',owner='" . mysqli_real_escape_string($link, $owner) . "' where lead_id='" . mysqli_real_escape_string($link, $lead_id) . "' $LOGallowed_listsSQL";
 	if ($DB) {echo "|$stmt|\n";}
 	$rslt=mysql_to_mysqli($stmt, $link);
 	}
@@ -717,21 +776,21 @@ if ($qc_action=="reload_scorecard_display")
 		echo "\t\t\t<td align=left><font size=1>$row[passing_score] / $score_total</font></td>\n";
 
 
-		$qstmt="select count(*) from vicidial_campaigns where qc_scorecard_id='$row[qc_scorecard_id]'";
+		$qstmt="select count(*) from vicidial_campaigns where qc_scorecard_id='$row[qc_scorecard_id]' $LOGallowed_campaignsSQL";
 		$qrslt=mysql_to_mysqli($qstmt, $link);
 		$qrow=mysqli_fetch_row($qrslt);
 		$campaigns_in_use=$qrow[0];
 		echo "\t\t\t<td align=left><font size=1>$campaigns_in_use</font></td>\n";
 
 
-		$qstmt="select count(*) from vicidial_inbound_groups where qc_scorecard_id='$row[qc_scorecard_id]'";
+		$qstmt="select count(*) from vicidial_inbound_groups where qc_scorecard_id='$row[qc_scorecard_id]' $LOGadmin_viewable_groupsSQL";
 		$qrslt=mysql_to_mysqli($qstmt, $link);
 		$qrow=mysqli_fetch_row($qrslt);
 		$ingroups_in_use=$qrow[0];
 		echo "\t\t\t<td align=left><font size=1>$ingroups_in_use</font></td>\n";
 
 
-		$qstmt="select count(*) from vicidial_lists where qc_scorecard_id='$row[qc_scorecard_id]'";
+		$qstmt="select count(*) from vicidial_lists where qc_scorecard_id='$row[qc_scorecard_id]' $LOGallowed_campaignsSQL";
 		$qrslt=mysql_to_mysqli($qstmt, $link);
 		$qrow=mysqli_fetch_row($qrslt);
 		$lists_in_use=$qrow[0];
