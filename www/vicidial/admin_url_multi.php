@@ -199,7 +199,7 @@ if ($DB) {echo "|$stmt|\n";}
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
 $LOGallowed_campaigns =			$row[0];
-$LOGadmin_viewable_groups =		$row[2];
+$LOGadmin_viewable_groups =		$row[1];
 
 if (strlen($LOGadmin_home_url) > 5) {$SSadmin_home_url = $LOGadmin_home_url;}
 $LOGallowed_campaignsSQL='';
