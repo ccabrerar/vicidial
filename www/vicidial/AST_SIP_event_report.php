@@ -1,13 +1,14 @@
 <?php 
 # AST_SIP_event_report.php
 # 
-# Copyright (C) 2022  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 #
 # 190607-1522 - First build
 # 191013-0824 - Fixes for PHP7
 # 200409-1634 - Fixed help popup
+# 261220-0820 - Variable filtering fix
 #
 
 $startMS = microtime();
@@ -52,9 +53,6 @@ $MT[0]='';
 if (strlen($query_date_D) < 6) {$query_date_D = "00:00:00";}
 if (strlen($query_date_T) < 6) {$query_date_T = "23:59:59";}
 if (strlen($shift) < 1) {$shift = '0';}
-$shiftSQL = "$shift,1000";
-$next_shift = ($shift + 1000);
-$prev_shift = ($shift - 1000);
 $NOW_DATE = date("Y-m-d");
 $NOW_TIME = date("Y-m-d H:i:s");
 $STARTtime = date("U");
@@ -116,6 +114,10 @@ else
 	$PHP_AUTH_USER = preg_replace('/[^-_0-9\p{L}]/u', '', $PHP_AUTH_USER);
 	$PHP_AUTH_PW = preg_replace('/[^-_0-9\p{L}]/u', '', $PHP_AUTH_PW);
 	}
+
+$shiftSQL = "$shift,1000";
+$next_shift = ($shift + 1000);
+$prev_shift = ($shift - 1000);
 
 ### ARCHIVED DATA CHECK CONFIGURATION
 $archives_available="N";
