@@ -7828,12 +7828,13 @@ $rjs_debug='';
 # 261204-1429 - Do not allow creation of phone 'extension' with dashes in it, it confuses Asterisk in some cases
 # 261204-2014 - Added custom 6-10 fields for in-groups and campaigns
 # 261213-2307 - Killed sipsak functionality
+# 261220-0120 - Permissions fixes
 #
 
 # make sure you have added a user to the vicidial_users MySQL table with at least user_level 9 to access this page the first time
 
-$admin_version = '2.14-972a';
-$build = '261213-2307';
+$admin_version = '2.14-973a';
+$build = '261220-0120';
 
 $STARTtime = date("U");
 $SQLdate = date("Y-m-d H:i:s");
@@ -51499,12 +51500,18 @@ if ($ADD==12000000000000)
 ######################
 # ADD=100000000000000 display all qc campaigns
 ######################
-if (($ADD==100000000000000) && ($qc_auth=='1'))
+if (($ADD==100000000000000))
 	{
+		
     echo "<TABLE><TR><TD>\n";
     echo "<FONT FACE=\"ARIAL,HELVETICA\" COLOR=BLACK SIZE=2>";
 
-
+	if ($qc_auth!='1')
+		{
+		echo _QXZ("You do not have permission to use this feature.");
+		}
+	else
+		{
     echo "<img src=\"images/icon_black_qc.png\" alt=\"Quality Control\" width=42 height=42> "._QXZ("Quality Control Listings").":\n";
 
 	if (!$qc_display_group_type) {$qc_display_group_type="CAMPAIGN";}
@@ -51655,6 +51662,7 @@ if (($ADD==100000000000000) && ($qc_auth=='1'))
         $o++;
 		}
     echo "</TABLE></center>\n";
+	}
 	}
 
 

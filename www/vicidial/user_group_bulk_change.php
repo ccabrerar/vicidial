@@ -1,7 +1,7 @@
 <?php
 # user_group_bulk_change.php
 # 
-# Copyright (C) 2022  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 # 81119-0918 - First build
@@ -21,6 +21,7 @@
 # 170217-1213 - Fixed non-latin auth issue #995
 # 170409-1553 - Added IP List validation code
 # 220223-0815 - Added allow_web_debug system setting
+# 261220-0117 - Permissions fixes
 #
 
 header ("Content-type: text/html; charset=utf-8");
@@ -32,6 +33,12 @@ $PHP_AUTH_USER=$_SERVER['PHP_AUTH_USER'];
 $PHP_AUTH_PW=$_SERVER['PHP_AUTH_PW'];
 $PHP_SELF=$_SERVER['PHP_SELF'];
 $PHP_SELF = preg_replace('/\.php.*/i','.php',$PHP_SELF);
+$old_group='';
+$group='';
+$stage='';
+$submit='';
+$SUBMIT='';
+$DB=0;
 if (isset($_GET["old_group"]))			{$old_group=$_GET["old_group"];}
 	elseif (isset($_POST["old_group"]))	{$old_group=$_POST["old_group"];}
 if (isset($_GET["group"]))				{$group=$_GET["group"];}
@@ -142,6 +149,7 @@ if ($auth < 1)
 	exit;
 	}
 
+
 $stmt="SELECT full_name,change_agent_campaign,modify_timeclock_log,user_group,modify_users from vicidial_users where user='$PHP_AUTH_USER';";
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
@@ -243,9 +251,51 @@ if ($disable_user_group_bulk_change > 0)
 
 echo "<TR BGCOLOR=\"#F0F5FE\"><TD ALIGN=LEFT COLSPAN=2><FONT FACE=\"ARIAL,HELVETICA\" COLOR=BLACK SIZE=3><B> &nbsp; \n";
 
+if (($stage == "one_user_group_change") || ($stage == "all_user_group_change"))
+	{
+	$stmt="SELECT count(*) FROM vicidial_user_groups WHERE user_group = '$group';";
+	$rslt=mysql_to_mysqli($stmt, $link);
+	$row = mysqli_fetch_row($rslt);
+	$group_count = $row[0];
+
+	if ( $group_count < 1 )
+		{
+		echo "$group "._QXZ("is not a valid user group in the system")."\n";
+		exit;
+		}
+
+	# if the user doesnt have --ALL-- in their User Groups check that $group is an allowed user group
+	if ( !preg_match('/\-\-ALL\-\-/i',$LOGadmin_viewable_groups) )
+		{
+		$agnt_vg_array = [];
+		if (strlen($LOGadmin_viewable_groups) > 3)
+			{
+			$agnt_vg_string = preg_replace("/ -/",'',$LOGadmin_viewable_groups);
+			$agnt_vg_array = explode(" ", $avg_string);
+			}
+		if ( !in_array( $group, $agnt_vg_array ) )
+			{
+			echo _QXZ("You do not have access the ") . $group . _QXZ(" user group ")."\n";
+			exit;
+			}
+		}
+	}
+
+
 ##### GROUP CHANGE FOR ALL USERS IN A USER GROUP #####
 if ($stage == "one_user_group_change")
 	{
+	$stmt="SELECT count(*) FROM vicidial_user_groups WHERE user_group = '$old_group';";
+	$rslt=mysql_to_mysqli($stmt, $link);
+	$row = mysqli_fetch_row($rslt);
+	$old_group_count = $row[0];
+
+	if ( $old_group_count < 1 )
+		{
+		echo "$old_group "._QXZ("is not a valid user group in the system")."\n";
+		exit;
+		}
+
 	$stmt="UPDATE vicidial_users set user_group='" . mysqli_real_escape_string($link, $group) . "' where user_group='" . mysqli_real_escape_string($link, $old_group) . "' $LOGadmin_viewable_groupsSQL;";
 	$rslt=mysql_to_mysqli($stmt, $link);
 

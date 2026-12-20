@@ -88,7 +88,7 @@ if (mysqli_num_rows($options_rslt)>0)
 				{
 				$setting_value_ary=explode("|", $setting_value);
 				$VERM_default_outb_widget_queue=$setting_value_ary[0];
-				if (strlen($setting_value_ary[1])>0)
+				if (count($setting_value_ary)>1 && strlen($setting_value_ary[1])>0)
 					{
 					$VERM_default_outb_widget_queue_name=$setting_value_ary[1];
 					}
@@ -100,8 +100,8 @@ if (mysqli_num_rows($options_rslt)>0)
 			if ($setting_name=="VERM_default_inb_widget_queue1" && $setting_value)
 				{
 				$setting_value_ary=explode("|", $setting_value);
-				$VERM_default_inb_widget_queue1=$setting_value[0];
-				if (strlen($setting_value_ary[1])>0)
+				$VERM_default_inb_widget_queue1=$setting_value_ary[0];
+				if (count($setting_value_ary)>1 && strlen($setting_value_ary[1])>0)
 					{
 					$VERM_default_inb_widget_queue1_name=$setting_value_ary[1];
 					}
@@ -113,8 +113,8 @@ if (mysqli_num_rows($options_rslt)>0)
 			if ($setting_name=="VERM_default_inb_widget_queue2" && $setting_value)
 				{
 				$setting_value_ary=explode("|", $setting_value);
-				$VERM_default_inb_widget_queue2=$setting_value[0];
-				if (strlen($setting_value_ary[1])>0)
+				$VERM_default_inb_widget_queue2=$setting_value_ary[0];
+				if (count($setting_value_ary)>1 && strlen($setting_value_ary[1])>0)
 					{
 					$VERM_default_inb_widget_queue2_name=$setting_value_ary[1];
 					}

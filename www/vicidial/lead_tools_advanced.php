@@ -21,10 +21,11 @@
 # 250321-1152 - Changed status selector from dropdown to multi-select on Move, Update, and Delete
 # 260529-0905 - Code updates for PHP8 compatibility
 # 260601-1701 - Added permissions errors warning messages
+# 261220-0048 - Permissions fixes
 #
 
-$version = '2.14-17';
-$build = '260601-1701';
+$version = '2.14-18';
+$build = '261220-0048';
 
 # This limit is to prevent data inconsistancies.
 # If there are too many leads in a list this
@@ -213,6 +214,104 @@ if ( $modify_lists < 1 )
 	{
 	header ("Content-type: text/html; charset=utf-8");
 	echo _QXZ("You do not have permissions to modify lists")."\n";
+	exit;
+	}
+
+# figure out which campaigns this user is allowed to work on
+$allowed_campaigns_stmt="SELECT allowed_campaigns from vicidial_user_groups where user_group='$user_group';";
+if ($DB) { echo "|$allowed_campaigns_stmt|\n"; }
+$rslt = mysql_to_mysqli($allowed_campaigns_stmt, $link);
+$allowed_campaigns_row = mysqli_fetch_row($rslt);
+$allowed_campaigns = $allowed_campaigns_row[0];
+if ($DB) { echo "|$allowed_campaigns|\n"; }
+$allowed_campaigns_sql = "";
+if ( preg_match("/ALL\-CAMPAIGNS/i",$allowed_campaigns) )
+	{
+	if ($DB) { echo "|"._QXZ("Processing All Campaigns")."|\n"; }
+	$campaign_id_stmt = "SELECT campaign_id FROM vicidial_campaigns";
+	$campaign_id_rslt = mysql_to_mysqli($campaign_id_stmt, $link);
+	$campaign_id_num_rows = mysqli_num_rows($campaign_id_rslt);
+	if ($DB) { echo "|campaign_id_num_rows = $campaign_id_num_rows|\n"; }
+	if ($campaign_id_num_rows > 0)
+		{
+		$i = 0;
+		while ( $i < $campaign_id_num_rows )
+			{
+			$campaign_id_row = mysqli_fetch_row($campaign_id_rslt);
+			if ( $i == 0 )
+				{
+				$allowed_campaigns_sql = "'$campaign_id_row[0]'";
+				}
+			else
+				{
+				$allowed_campaigns_sql = "$allowed_campaigns_sql, '$campaign_id_row[0]'";
+				}
+			$i++;
+			}
+		}
+	}
+else
+	{
+	$allowed_campaigns_sql = preg_replace("/ -/",'',$allowed_campaigns);
+	$allowed_campaigns_sql = preg_replace("/^ /",'',$allowed_campaigns_sql);
+	$allowed_campaigns_sql = preg_replace("/ $/",'',$allowed_campaigns_sql);
+	$allowed_campaigns_sql = preg_replace("/ /","','",$allowed_campaigns_sql);
+	$allowed_campaigns_sql = "'$allowed_campaigns_sql'";
+	}
+
+if (strlen($allowed_campaigns_sql)<3)
+	{
+	header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("ERROR: You can't use this tool as your user group is not allowed to access any campaigns");
+	exit;
+	}
+
+
+# figure out which lists they are allowed to see
+$activeSQL = "and active = 'N'"; $activeSQL_msg = "be inactive, and";
+if ($SSallow_manage_active_lists > 0) {$activeSQL = ''; $activeSQL_msg = "";}
+$lists_stmt = "SELECT list_id, list_name FROM vicidial_lists WHERE campaign_id IN ($allowed_campaigns_sql) $activeSQL ORDER BY list_id";
+if ($DB) { echo "|$lists_stmt|\n"; }
+$lists_rslt = mysql_to_mysqli($lists_stmt, $link);
+$num_rows = mysqli_num_rows($lists_rslt);
+$i = 0;
+$allowed_lists_count = 0;
+while ( $i < $num_rows )
+	{
+	$lists_row = mysqli_fetch_row($lists_rslt);
+
+	# check how many leads are in the list
+	$lead_count_stmt = "SELECT count(1)  FROM vicidial_list WHERE list_id = '$lists_row[0]'";
+	if ($DB) { echo "|$lead_count_stmt|\n"; }
+	$lead_count_rslt = mysql_to_mysqli($lead_count_stmt, $link);
+	$lead_count_row = mysqli_fetch_row($lead_count_rslt);
+	$lead_count = $lead_count_row[0];
+
+	# only show lists that are under the list_lead_limit
+	if ( $lead_count <= $list_lead_limit )
+		{
+		$list_ary[$allowed_lists_count] = $lists_row[0];
+		$list_name_ary[$allowed_lists_count] = $lists_row[1];
+		$list_lead_count_ary[$allowed_lists_count] = $lead_count_row[0];
+
+		if ($allowed_lists_count == 0)
+			{
+			$allowed_lists_sql = "'$lists_row[0]'";
+			}
+		else
+			{
+			$allowed_lists_sql = "$allowed_lists_sql, '$lists_row[0]'";
+			}
+
+		$allowed_lists_count++;
+		}
+	$i++;
+	}
+
+if ($allowed_lists_count==0)
+	{
+	header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("You can't use this tool as your user group does not have access to any valid lists.  A valid list must $activeSQL_msg have less than $list_lead_limit leads in it.");
 	exit;
 	}
 
@@ -1021,6 +1120,11 @@ if ($move_submit == _QXZ("move") )
 	$move_count_num = preg_replace('/[^0-9]/','',$move_count_num);
 	$move_count_op = preg_replace('/[^<>=]/','',$move_count_op);
 
+	# remove any lists this user is not allowed access to
+	$move_from_list = array_intersect( $move_from_list, $list_ary );
+
+	if( !in_array( $move_to_list, $list_ary ) ) { $move_to_list = ''; }
+
 	# build the count operation phrase
 	$move_count_op_phrase="";
 	if ( $move_count_op == "<" )
@@ -1126,9 +1230,8 @@ if ($move_submit == _QXZ("move") )
 		}
 
 	# make sure the required fields are set
-	if ($move_from_list == '') { missing_required_field('From List'); }
-	if ($move_to_list == '') { missing_required_field('To List'); }
-
+	if ($move_from_list === '') { missing_required_field('From List'); }
+	if ($move_to_list === '') { missing_required_field('To List'); }
 
 	# build the sql query's where phrase and the move phrase
 	$sql_where = "";
@@ -1314,7 +1417,11 @@ if ($move_submit == _QXZ("move") )
 		echo "<input type=hidden name=move_security_phrase value=\"$move_security_phrase\">\n";
 		echo "<input type=hidden name=move_from_list value='".implode("|", $move_from_list)."'>\n";
 		echo "<input type=hidden name=move_to_list value=\"$move_to_list\">\n";
-		echo "<input type=hidden name=move_status value=\"".implode("|", $move_status)."\">\n";
+		if( is_array($move_status) ) {
+			echo "<input type=hidden name=move_status value=\"".implode("|", $move_status)."\">\n";
+		} else {
+			echo "<input type=hidden name=move_status value=\"$move_status\">\n";
+		}
 		echo "<input type=hidden name=move_count_op value=\"$move_count_op\">\n";
 		echo "<input type=hidden name=move_count_num value=\"$move_count_num\">\n";
 		echo "<input type=hidden name=DB value='$DB'>\n";
@@ -1447,6 +1554,13 @@ if ($confirm_move == _QXZ("confirm"))
 	$move_count_num = preg_replace('/[^0-9]/','',$move_count_num);
 	$move_count_op = preg_replace('/[^<>=]/','',$move_count_op);
 
+	# remove any lists this user is not allowed access to
+	$move_from_list_scrub = explode("|", $move_from_list);
+	$move_from_list_scrub = array_intersect( $move_from_list_scrub, $list_ary );
+	$move_from_list = implode("|", $move_from_list_scrub);
+
+	if( !in_array( $move_to_list, $list_ary ) ) { $move_to_list = ''; }
+
 	# count operator
 	$move_count_op_phrase="";
 	if ( $move_count_op == "<" )
@@ -1537,10 +1651,9 @@ if ($confirm_move == _QXZ("confirm"))
 		echo "<p>"._QXZ("enable_move_status")." = $enable_move_status | "._QXZ("enable_move_country_code")." = $enable_move_country_code | "._QXZ("enable_move_vendor_lead_code")." = $enable_move_vendor_lead_code | "._QXZ("enable_move_source_id")." = $enable_move_source_id | "._QXZ("enable_move_owner")." = $enable_move_owner | "._QXZ("enable_move_state")." = $enable_move_state | "._QXZ("enable_move_entry_date")." = $enable_move_entry_date | "._QXZ("enable_move_modify_date")." = $enable_move_modify_date | "._QXZ("enable_move_security_phrase")." = $enable_move_security_phrase | "._QXZ("enable_move_count")." = $enable_move_count | "._QXZ("move_country_code")." = $move_country_code | "._QXZ("move_vendor_lead_code")." = $move_vendor_lead_code | "._QXZ("move_source_id")." = $move_source_id | "._QXZ("move_owner")." = $move_owner | "._QXZ("move_state")." = $move_state | "._QXZ("move_entry_date")." = $move_entry_date | "._QXZ("move_entry_date_end")." = $move_entry_date_end | "._QXZ("move_entry_date_op")." = $move_entry_date_op | "._QXZ("move_modify_date")." = $move_modify_date | "._QXZ("move_modify_date_end")." = $move_modify_date_end | "._QXZ("move_modify_date_op")." = $move_modify_date_op | "._QXZ("move_security_phrase")." = $move_security_phrase | "._QXZ("move_from_list")." = $move_from_list | "._QXZ("move_to_list")." = $move_to_list | "._QXZ("move_status")." = $move_status | "._QXZ("move_count_op")." = $move_count_op | "._QXZ("move_count_num")." = $move_count_num</p>";
 		}
 
-
 	# make sure the required fields are set
-	if ($move_from_list == '') { missing_required_field('From List'); }
-	if ($move_to_list == '') { missing_required_field('To List'); }
+	if ($move_from_list === '') { missing_required_field('From List'); }
+	if ($move_to_list === '') { missing_required_field('To List'); }
 
 	# build the sql query's where phrase and the move phrase
 	$sql_where = "";
@@ -1814,6 +1927,9 @@ if ($update_submit == _QXZ("update") )
 	$update_count_num = preg_replace('/[^0-9]/','',$update_count_num);
 	$update_count_op = preg_replace('/[^<>=]/','',$update_count_op);
 
+	# remove any lists this user is not allowed access to
+	$update_list = array_intersect( $update_list, $list_ary );
+
 	$update_count_op_phrase="";
 	if ( $update_count_op == "<" )
 		{
@@ -1916,9 +2032,11 @@ if ($update_submit == _QXZ("update") )
 		echo "<p>"._QXZ("enable_update_from_status")." = $enable_update_from_status | "._QXZ("enable_update_country_code")." = $enable_update_country_code | "._QXZ("enable_update_vendor_lead_code")." = $enable_update_vendor_lead_code | "._QXZ("enable_update_source_id")." = $enable_update_source_id | "._QXZ("enable_update_owner")." = $enable_update_owner | "._QXZ("enable_update_state")." = $enable_update_state | "._QXZ("enable_update_entry_date")." = $enable_update_entry_date | "._QXZ("enable_update_modify_date")." = $enable_update_modify_date | "._QXZ("enable_update_security_phrase")." = $enable_update_security_phrase | "._QXZ("enable_update_count")." = $enable_update_count | "._QXZ("update_country_code")." = $update_country_code | "._QXZ("update_vendor_lead_code")." = $update_vendor_lead_code | "._QXZ("update_source_id")." = $update_source_id | "._QXZ("update_owner")." = $update_owner | "._QXZ("update_state")." = $update_state | "._QXZ("update_entry_date")." = $update_entry_date | "._QXZ("update_entry_date_end")." = $update_entry_date_end | "._QXZ("update_entry_date_op")." = $update_entry_date_op | "._QXZ("update_modify_date")." = $update_modify_date | "._QXZ("update_modify_date_end")." = $update_modify_date_end | "._QXZ("update_modify_date_op")." = $update_modify_date_op | "._QXZ("update_security_phrase")." = $update_security_phrase | "._QXZ("update_list")." = $update_list | "._QXZ("update_to_status")." = $ update_to_status | "._QXZ("update_from_status")." = $update_from_status | "._QXZ("update_count_op")." = $update_count_op | "._QXZ("update_count_num")." = $update_count_num</p>";
 		}
 
+	echo gettype($update_to_status);
+
 	# make sure the required fields are set
-	if ($update_to_status == '') { missing_required_field('To Status'); }
-	if ($update_list == '') { missing_required_field('List ID'); }
+	if ($update_to_status === '') { missing_required_field('To Status'); }
+	if ($update_list === '') { missing_required_field('List ID'); }
 
 	# build the sql query's where phrase and the move phrase
 	$sql_where = "";
@@ -2081,8 +2199,12 @@ if ($update_submit == _QXZ("update") )
 	echo "<input type=hidden name=update_modify_date_op value=\"$update_modify_date_op\">\n";
 	echo "<input type=hidden name=update_security_phrase value=\"$update_security_phrase\">\n";
 	echo "<input type=hidden name=update_list value='".implode("|", $update_list)."'>\n";
+	if( is_array($update_from_status) ) {
+		echo "<input type=hidden name=update_from_status value=\"".implode("|", $update_from_status)."\">\n";
+	} else {
+		echo "<input type=hidden name=update_from_status value=\"$update_from_status\">\n";
+	}
 	echo "<input type=hidden name=update_to_status value=\"$update_to_status\">\n";
-	echo "<input type=hidden name=update_from_status value=\"".implode("|", $update_from_status)."\">\n";
 	echo "<input type=hidden name=update_count_op value=\"$update_count_op\">\n";
 	echo "<input type=hidden name=update_count_num value=\"$update_count_num\">\n";
 	echo "<input type=hidden name=DB value='$DB'>\n";
@@ -2215,6 +2337,11 @@ if ($confirm_update == _QXZ("confirm"))
 	$update_count_num = preg_replace('/[^0-9]/','',$update_count_num);
 	$update_count_op = preg_replace('/[^<>=]/','',$update_count_op);
 
+	# remove any lists this user is not allowed access to
+	$update_list_scrub = explode("|", $update_list);
+	$update_list_scrub = array_intersect( $update_list_scrub, $list_ary );
+	$update_list = implode("|", $update_list_scrub);
+
 	$update_count_op_phrase="";
 	if ( $update_count_op == "<" )
 		{
@@ -2310,9 +2437,11 @@ if ($confirm_update == _QXZ("confirm"))
 		echo "<p>"._QXZ("enable_update_from_status")." = $enable_update_from_status | "._QXZ("enable_update_country_code")." = $enable_update_country_code | "._QXZ("enable_update_vendor_lead_code")." = $enable_update_vendor_lead_code | "._QXZ("enable_update_source_id")." = $enable_update_source_id | "._QXZ("enable_update_owner")." = $enable_update_owner | "._QXZ("enable_update_state")." = $enable_update_state | "._QXZ("enable_update_entry_date")." = $enable_update_entry_date | "._QXZ("enable_update_modify_date")." = $enable_update_modify_date | "._QXZ("enable_update_security_phrase")." = $enable_update_security_phrase | "._QXZ("enable_update_count")." = $enable_update_count | "._QXZ("update_country_code")." = $update_country_code | "._QXZ("update_vendor_lead_code")." = $update_vendor_lead_code | "._QXZ("update_source_id")." = $update_source_id | "._QXZ("update_owner")." = $update_owner | "._QXZ("update_entry_date")." = $update_entry_date | "._QXZ("update_entry_date_end")." = $update_entry_date_end | "._QXZ("update_entry_date_op")." = $update_entry_date_op | "._QXZ("update_modify_date")." = $update_modify_date | "._QXZ("update_modify_date_end")." = $update_modify_date_end | "._QXZ("update_modify_date_op")." = $update_modify_date_op | "._QXZ("update_security_phrase")." = $update_security_phrase | "._QXZ("update_list")." = $update_list | "._QXZ("update_to_status")." = $ update_to_status | "._QXZ("update_from_status")." = $update_from_status | "._QXZ("update_count_op")." = $update_count_op | "._QXZ("update_count_num")." = $update_count_num</p>";
 		}
 
+	echo gettype($update_to_status);
+
 	# make sure the required fields are set
-	if ($update_to_status == '') { missing_required_field('To Status'); }
-	if ($update_list == '') { missing_required_field('List ID'); }
+	if ($update_to_status === '') { missing_required_field('To Status'); }
+	if ($update_list === '') { missing_required_field('List ID'); }
 
 	# build the sql query's where phrase and the move phrase
 	$sql_where = "";
@@ -2587,6 +2716,9 @@ if ( ( $delete_submit == _QXZ("delete") ) && ( $delete_lists > 0 ) )
 	$delete_count_num = preg_replace('/[^0-9]/','',$delete_count_num);
 	$delete_count_op = preg_replace('/[^<>=]/','',$delete_count_op);
 
+	# remove any lists this user is not allowed access to
+	$delete_list = array_intersect( $delete_list, $list_ary );
+	
 	$delete_count_op_phrase="";
 	if ( $delete_count_op == "<" )
 		{
@@ -2690,8 +2822,8 @@ if ( ( $delete_submit == _QXZ("delete") ) && ( $delete_lists > 0 ) )
 		}
 
 	# make sure the required fields are set
-	if ($delete_status == '') { missing_required_field('Status'); }
-	if ($delete_list == '') { missing_required_field('List ID'); }
+	if ($delete_status === '') { missing_required_field('Status'); }
+	if ($delete_list === '') { missing_required_field('List ID'); }
 
 	# build the sql query's where phrase and the delete phrase
 	$sql_where = "";
@@ -2857,7 +2989,11 @@ if ( ( $delete_submit == _QXZ("delete") ) && ( $delete_lists > 0 ) )
 	echo "<input type=hidden name=delete_modify_date_op value=\"$delete_modify_date_op\">\n";
 	echo "<input type=hidden name=delete_security_phrase value=\"$delete_security_phrase\">\n";
 	echo "<input type=hidden name=delete_list value='".implode("|", $delete_list)."'>\n";
-	echo "<input type=hidden name=delete_status value='".implode("|", $delete_status)."'>\n";
+	if ( is_array( $delete_status)) {
+		echo "<input type=hidden name=delete_status value='".implode("|", $delete_status)."'>\n";
+	} else {
+		echo "<input type=hidden name=delete_status value='$delete_status'>\n";
+	}
 	echo "<input type=hidden name=delete_count_op value=\"$delete_count_op\">\n";
 	echo "<input type=hidden name=delete_count_num value=\"$delete_count_num\">\n";
 	echo "<input type=hidden name=delete_lead_id value=\"$delete_lead_id\">\n";
@@ -2961,6 +3097,11 @@ if ( ( $confirm_delete == _QXZ("confirm") ) && ( $delete_lists > 0 ) )
 		echo "<p>"._QXZ("enable_delete_country_code")." = $enable_delete_country_code | "._QXZ("enable_delete_vendor_lead_code")." = $enable_delete_vendor_lead_code | "._QXZ("enable_delete_source_id")." = $enable_delete_source_id | "._QXZ("enable_delete_owner")." = $enable_delete_owner | "._QXZ("enable_delete_state")." = $enable_delete_state | "._QXZ("enable_delete_entry_date")." = $enable_delete_entry_date | "._QXZ("enable_delete_modify_date")." = $enable_delete_modify_date | "._QXZ("enable_delete_security_phrase")." = $enable_delete_security_phrase | "._QXZ("enable_delete_count")." = $enable_delete_count | "._QXZ("delete_country_code")." = $delete_country_code | "._QXZ("delete_vendor_lead_code")." = $delete_vendor_lead_code | "._QXZ("delete_source_id")." = $delete_source_id | "._QXZ("delete_owner")." = $delete_owner | "._QXZ("delete_state")." = $delete_state | "._QXZ("delete_entry_date")." = $delete_entry_date | "._QXZ("delete_entry_date_end")." = $delete_entry_date_end | "._QXZ("delete_entry_date_op")." = $delete_entry_date_op | "._QXZ("delete_modify_date")." = $delete_modify_date | "._QXZ("delete_modify_date_end")." = $delete_modify_date_end | "._QXZ("delete_modify_date_op")." = $delete_modify_date_op | "._QXZ("delete_security_phrase")." = $delete_security_phrase | "._QXZ("delete_list")." = $delete_list | "._QXZ("delete_status")." = $delete_status | "._QXZ("delete_count_op")." = $delete_count_op | "._QXZ("delete_count_num")." = $delete_count_num | "._QXZ("delete_lead_id")." = $delete_lead_id</p>";
 		}
 
+	# remove any lists this user is not allowed access to
+	$delete_list_scrub = explode("|", $delete_list);
+	$delete_list_scrub = array_intersect( $delete_list_scrub, $list_ary );
+	$delete_list = implode("|", $delete_list_scrub);
+	
 	# filter out anything bad
 	$enable_delete_lead_id = preg_replace('/[^a-zA-Z]/','',$enable_delete_lead_id);
 	$enable_delete_country_code = preg_replace('/[^a-zA-Z]/','',$enable_delete_country_code);
@@ -3086,8 +3227,8 @@ if ( ( $confirm_delete == _QXZ("confirm") ) && ( $delete_lists > 0 ) )
 		}
 
 	# make sure the required fields are set
-	if ($delete_status == '') { missing_required_field('Status'); }
-	if ($delete_list == '') { missing_required_field('List ID'); }
+	if ($delete_status === '') { missing_required_field('Status'); }
+	if ($delete_list === '') { missing_required_field('List ID'); }
 
 	# build the sql query's where phrase and the delete phrase
 	$sql_where = "";
@@ -3365,6 +3506,9 @@ if ( ( $reset_called_count_submit == _QXZ("reset called count") ) && ( $modify_l
 	$reset_called_count_count_num = preg_replace('/[^0-9]/','',$reset_called_count_count_num);
 	$reset_called_count_count_op = preg_replace('/[^<>=]/','',$reset_called_count_count_op);
 
+	# remove any lists this user is not allowed access to
+	$reset_called_count_list = array_intersect( $reset_called_count_list, $list_ary );
+
 	$reset_called_count_count_op_phrase="";
 	if ( $reset_called_count_count_op == "<" )
 		{
@@ -3468,8 +3612,8 @@ if ( ( $reset_called_count_submit == _QXZ("reset called count") ) && ( $modify_l
 		}
 
 	# make sure the required fields are set
-	if ($reset_called_count_status == '') { missing_required_field('Status'); }
-	if ($reset_called_count_list == '') { missing_required_field('List ID'); }
+	if ($reset_called_count_status === '') { missing_required_field('Status'); }
+	if ($reset_called_count_list === '') { missing_required_field('List ID'); }
 
 	# build the sql query's where phrase and the reset called count phrase
 	$sql_where = "";
@@ -3635,7 +3779,11 @@ if ( ( $reset_called_count_submit == _QXZ("reset called count") ) && ( $modify_l
 	echo "<input type=hidden name=reset_called_count_modify_date_op value=\"$reset_called_count_modify_date_op\">\n";
 	echo "<input type=hidden name=reset_called_count_security_phrase value=\"$reset_called_count_security_phrase\">\n";
 	echo "<input type=hidden name=reset_called_count_list value='".implode("|", $reset_called_count_list)."'>\n";
-	echo "<input type=hidden name=reset_called_count_status value=\"".implode("|", $reset_called_count_status)."\">\n";
+	if ( is_array( $reset_called_count_status )) {
+		echo "<input type=hidden name=reset_called_count_status value=\"".implode("|", $reset_called_count_status)."\">\n";
+	} else {
+		echo "<input type=hidden name=reset_called_count_status value=\"$reset_called_count_status\">\n";
+	}
 	echo "<input type=hidden name=reset_called_count_count_op value=\"$reset_called_count_count_op\">\n";
 	echo "<input type=hidden name=reset_called_count_count_num value=\"$reset_called_count_count_num\">\n";
 	echo "<input type=hidden name=reset_called_count_lead_id value=\"$reset_called_count_lead_id\">\n";
@@ -3768,6 +3916,11 @@ if ( ( $confirm_reset_called_count == _QXZ("confirm") ) && ( $modify_leads > 0 )
 	$reset_called_count_count_num = preg_replace('/[^0-9]/','',$reset_called_count_count_num);
 	$reset_called_count_count_op = preg_replace('/[^<>=]/','',$reset_called_count_count_op);
 
+	# remove any lists this user is not allowed access to
+	$reset_called_count_list_scrub = explode("|", $reset_called_count_list);
+	$reset_called_count_list_scrub = array_intersect( $reset_called_count_list_scrub, $list_ary );
+	$reset_called_count_list = implode("|", $reset_called_count_list_scrub);
+
 	$reset_called_count_count_op_phrase="";
 	if ( $reset_called_count_count_op == "<" )
 		{
@@ -3864,8 +4017,8 @@ if ( ( $confirm_reset_called_count == _QXZ("confirm") ) && ( $modify_leads > 0 )
 		}
 
 	# make sure the required fields are set
-	if ($reset_called_count_status == '') { missing_required_field('Status'); }
-	if ($reset_called_count_list == '') { missing_required_field('List ID'); }
+	if ($reset_called_count_status === '') { missing_required_field('Status'); }
+	if ($reset_called_count_list === '') { missing_required_field('List ID'); }
 
 	# build the sql query's where phrase and the reset called count phrase
 	$sql_where = "";
@@ -4068,16 +4221,15 @@ if ($callback_submit == _QXZ("switchcallbacks") )
 		echo "<p>"._QXZ("enable_callback_entry_date")." = $enable_callback_entry_date | "._QXZ("enable_callback_callback_date")." = $enable_callback_callback_date | "._QXZ("callback_entry_start_date")." = $callback_entry_start_date | "._QXZ("callback_entry_end_date")." = $callback_entry_end_date | "._QXZ("callback_callback_start_date")." = $callback_callback_start_date | "._QXZ("callback_callback_end_date")." = $callback_callback_end_date | "._QXZ("callback_list")." = $callback_list</p>";
 		}
 
+	# remove any lists this user is not allowed access to
+	$callback_list = array_intersect( $callback_list, $list_ary );
 
 	# make sure the required fields are set
-	if ($callback_list == '') { callback_list('List'); }
-
+	if ( $callback_list === '') { callback_list('List'); }
 
 	# build the sql query's where phrase and the callback phrase
 	$sql_where = "";
 	$callback_parm = "";
-
-
 
 	if (($enable_callback_entry_date == "enabled") && ($callback_entry_start_date != ''))
 		{
@@ -4189,16 +4341,17 @@ if ($confirm_callback == _QXZ("confirm"))
 		echo "<p>"._QXZ("enable_callback_entry_date")." = $enable_callback_entry_date | "._QXZ("enable_callback_callback_date")." = $enable_callback_callback_date | "._QXZ("callback_entry_start_date")." = $callback_entry_start_date | "._QXZ("callback_entry_end_date")." = $callback_entry_end_date | "._QXZ("callback_callback_start_date")." = $callback_callback_start_date | "._QXZ("callback_callback_end_date")." = $callback_callback_end_date | "._QXZ("callback_list")." = $callback_list</p>";
 		}
 
+	# remove any lists this user is not allowed access to
+	$callback_list_scrub = explode("|", $callback_list);
+	$callback_list_scrub = array_intersect( $callback_list_scrub, $list_ary );
+	$callback_list = implode("|", $callback_list_scrub);
 
 	# make sure the required fields are set
-	if ($callback_list == '') { callback_list('List'); }
-
+	if ( $callback_list === '') { callback_list('List'); }
 
 	# build the sql query's where phrase and the callback phrase
 	$sql_where = "";
 	$callback_parm = "";
-
-
 
 	if (($enable_callback_entry_date == "enabled") && ($callback_entry_start_date != ''))
 		{
@@ -4268,100 +4421,6 @@ if (
 		($confirm_move != _QXZ("confirm")) && ($confirm_update != _QXZ("confirm")) && ($confirm_delete != _QXZ("confirm")) && ($confirm_reset_called_count != _QXZ("confirm")) && ($confirm_callback != _QXZ("confirm"))
 	)
 	{
-	# figure out which campaigns this user is allowed to work on
-	$allowed_campaigns_stmt="SELECT allowed_campaigns from vicidial_user_groups where user_group='$user_group';";
-	if ($DB) { echo "|$allowed_campaigns_stmt|\n"; }
-	$rslt = mysql_to_mysqli($allowed_campaigns_stmt, $link);
-	$allowed_campaigns_row = mysqli_fetch_row($rslt);
-	$allowed_campaigns = $allowed_campaigns_row[0];
-	if ($DB) { echo "|$allowed_campaigns|\n"; }
-	$allowed_campaigns_sql = "";
-	if ( preg_match("/ALL\-CAMPAIGNS/i",$allowed_campaigns) )
-		{
-		if ($DB) { echo "|"._QXZ("Processing All Campaigns")."|\n"; }
-		$campaign_id_stmt = "SELECT campaign_id FROM vicidial_campaigns";
-		$campaign_id_rslt = mysql_to_mysqli($campaign_id_stmt, $link);
-		$campaign_id_num_rows = mysqli_num_rows($campaign_id_rslt);
-		if ($DB) { echo "|campaign_id_num_rows = $campaign_id_num_rows|\n"; }
-		if ($campaign_id_num_rows > 0)
-			{
-			$i = 0;
-			while ( $i < $campaign_id_num_rows )
-				{
-				$campaign_id_row = mysqli_fetch_row($campaign_id_rslt);
-				if ( $i == 0 )
-					{
-					$allowed_campaigns_sql = "'$campaign_id_row[0]'";
-					}
-				else
-					{
-					$allowed_campaigns_sql = "$allowed_campaigns_sql, '$campaign_id_row[0]'";
-					}
-				$i++;
-				}
-			}
-		}
-	else
-		{
-		$allowed_campaigns_sql = preg_replace("/ -/",'',$allowed_campaigns);
-		$allowed_campaigns_sql = preg_replace("/^ /",'',$allowed_campaigns_sql);
-		$allowed_campaigns_sql = preg_replace("/ $/",'',$allowed_campaigns_sql);
-		$allowed_campaigns_sql = preg_replace("/ /","','",$allowed_campaigns_sql);
-		$allowed_campaigns_sql = "'$allowed_campaigns_sql'";
-		}
-
-	if (strlen($allowed_campaigns_sql)<3) 
-		{
-		echo "<BR>"._QXZ("ERROR: You can't use this tool as your user group is not allowed to access any campaigns"); 
-		exit;
-		}
-
-	# figure out which lists they are allowed to see
-	$activeSQL = "and active = 'N'"; $activeSQL_msg = "be inactive, and";
-	if ($SSallow_manage_active_lists > 0) {$activeSQL = ''; $activeSQL_msg = "";}
-	$lists_stmt = "SELECT list_id, list_name FROM vicidial_lists WHERE campaign_id IN ($allowed_campaigns_sql) $activeSQL ORDER BY list_id";
-	if ($DB) { echo "|$lists_stmt|\n"; }
-	$lists_rslt = mysql_to_mysqli($lists_stmt, $link);
-	$num_rows = mysqli_num_rows($lists_rslt);
-	$i = 0;
-	$allowed_lists_count = 0;
-	while ( $i < $num_rows )
-		{
-		$lists_row = mysqli_fetch_row($lists_rslt);
-
-		# check how many leads are in the list
-		$lead_count_stmt = "SELECT count(1)  FROM vicidial_list WHERE list_id = '$lists_row[0]'";
-		if ($DB) { echo "|$lead_count_stmt|\n"; }
-		$lead_count_rslt = mysql_to_mysqli($lead_count_stmt, $link);
-		$lead_count_row = mysqli_fetch_row($lead_count_rslt);
-		$lead_count = $lead_count_row[0];
-
-		# only show lists that are under the list_lead_limit
-		if ( $lead_count <= $list_lead_limit )
-			{
-			$list_ary[$allowed_lists_count] = $lists_row[0];
-			$list_name_ary[$allowed_lists_count] = $lists_row[1];
-			$list_lead_count_ary[$allowed_lists_count] = $lead_count_row[0];
-
-			if ($allowed_lists_count == 0)
-				{
-				$allowed_lists_sql = "'$lists_row[0]'";
-				}
-			else
-				{
-				$allowed_lists_sql = "$allowed_lists_sql, '$lists_row[0]'";
-				}
-
-			$allowed_lists_count++;
-			}
-		$i++;
-		}
-
-	if ($allowed_lists_count==0)
-		{
-		echo "<BR>"._QXZ("You can't use this tool as your user group does not have access to any valid lists.  A valid list must $activeSQL_msg have less than $list_lead_limit leads in it.");
-		exit;
-		}
 	
 	# figure out which statuses are in the lists they are allowed to look at
 	$status_stmt = "SELECT DISTINCT status FROM vicidial_list WHERE list_id IN ( $allowed_lists_sql ) ORDER BY status";

@@ -1,7 +1,7 @@
 <?php
 # admin_phones_bulk_insert.php
 # 
-# Copyright (C) 2022  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # this screen will insert phones into your multi-server system with aliases
 #
@@ -23,10 +23,11 @@
 # 201112-1017 - Fix for side menu issue #1223
 # 210827-0907 - Added PJSIP support
 # 220222-1942 - Added allow_web_debug system setting
+# 261220-0116 - Permissions fixes
 #
 
-$admin_version = '2.14-16';
-$build = '220222-1942';
+$admin_version = '2.14-17';
+$build = '261220-0116';
 
 require("dbconnect_mysqli.php");
 require("functions.php");
@@ -35,6 +36,7 @@ $PHP_AUTH_USER=$_SERVER['PHP_AUTH_USER'];
 $PHP_AUTH_PW=$_SERVER['PHP_AUTH_PW'];
 $PHP_SELF=$_SERVER['PHP_SELF'];
 $PHP_SELF = preg_replace('/\.php.*/i','.php',$PHP_SELF);
+$action = 'BLANK';
 if (isset($_GET["DB"]))							{$DB=$_GET["DB"];}
 	elseif (isset($_POST["DB"]))				{$DB=$_POST["DB"];}
 if (isset($_GET["action"]))						{$action=$_GET["action"];}
@@ -70,10 +72,7 @@ if (isset($_GET["phone_context"]))				{$phone_context=$_GET["phone_context"];}
 if (isset($_GET["template_id"]))				{$template_id=$_GET["template_id"];}
 	elseif (isset($_POST["template_id"]))		{$template_id=$_POST["template_id"];}
 
-if (strlen($action) < 2)
-	{$action = 'BLANK';}
-if (strlen($DB) < 1)
-	{$DB=0;}
+if (strlen($DB) < 1) { $DB=0; }
 $DB=preg_replace("/[^0-9a-zA-Z]/","",$DB);
 
 #############################################
@@ -120,6 +119,9 @@ $webphone_auto_answer = preg_replace("/[^NY]/","",$webphone_auto_answer);
 $use_external_server_ip = preg_replace("/[^NY]/","",$use_external_server_ip);
 $SUBMIT = preg_replace("/[^-_0-9a-zA-Z]/", "",$SUBMIT);
 
+if (strlen($action) < 2) {$action = 'BLANK';}
+if (( $action !== 'ADD_PHONES_SUBMIT') && ( $action !== 'BLANK') && ( $action !== 'HELP' )) { $action = 'BLANK'; }
+
 if ($non_latin < 1)
 	{
 	$PHP_AUTH_USER = preg_replace("/[^-_0-9a-zA-Z]/", "",$PHP_AUTH_USER);
@@ -155,81 +157,100 @@ if ($sl_ct > 0)
 
 $auth=0;
 $auth_message = user_authorization($PHP_AUTH_USER,$PHP_AUTH_PW,'',1,0);
-if ( ($auth_message == 'GOOD') or ($auth_message == '2FA') )
+
+if ($auth_message == '2FA')
 	{
-	$auth=1;
-	if ($auth_message == '2FA')
-		{
-		header ("Content-type: text/html; charset=utf-8");
-		echo _QXZ("Your session is expired").". <a href=\"admin.php\">"._QXZ("Click here to log in")."</a>.\n";
-		exit;
-		}
+	header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("Your session is expired").". <a href=\"admin.php\">"._QXZ("Click here to log in")."</a>.\n";
+	exit;
 	}
+
+if ($auth_message == 'LOCK')
+	{
+	$VDdisplayMESSAGE = _QXZ("Too many login attempts, try again in 15 minutes");
+	Header ("Content-type: text/html; charset=utf-8");
+	echo "$VDdisplayMESSAGE: |$PHP_AUTH_USER|$auth_message|\n";
+	exit;
+	}
+
+if ($auth_message == 'IPBLOCK')
+	{
+	$VDdisplayMESSAGE = _QXZ("Your IP Address is not allowed") . ": $ip";
+	Header ("Content-type: text/html; charset=utf-8");
+	echo "$VDdisplayMESSAGE: |$PHP_AUTH_USER|$auth_message|\n";
+	exit;
+	}
+
+if ($auth_message == 'GOOD') { $auth=1; }
 
 if ($auth < 1)
 	{
 	$VDdisplayMESSAGE = _QXZ("Login incorrect, please try again");
-	if ($auth_message == 'LOCK')
-		{
-		$VDdisplayMESSAGE = _QXZ("Too many login attempts, try again in 15 minutes");
-		Header ("Content-type: text/html; charset=utf-8");
-		echo "$VDdisplayMESSAGE: |$PHP_AUTH_USER|$auth_message|\n";
-		exit;
-		}
-	if ($auth_message == 'IPBLOCK')
-		{
-		$VDdisplayMESSAGE = _QXZ("Your IP Address is not allowed") . ": $ip";
-		Header ("Content-type: text/html; charset=utf-8");
-		echo "$VDdisplayMESSAGE: |$PHP_AUTH_USER|$auth_message|\n";
-		exit;
-		}
 	Header("WWW-Authenticate: Basic realm=\"CONTACT-CENTER-ADMIN\"");
 	Header("HTTP/1.0 401 Unauthorized");
 	echo "$VDdisplayMESSAGE: |$PHP_AUTH_USER|$PHP_AUTH_PW|$auth_message|\n";
 	exit;
 	}
 
-$rights_stmt = "SELECT ast_delete_phones from vicidial_users where user='$PHP_AUTH_USER';";
-if ($DB) {echo "|$stmt|\n";}
-$rights_rslt=mysql_to_mysqli($rights_stmt, $link);
-$rights_row=mysqli_fetch_row($rights_rslt);
-$ast_delete_phones =		$rights_row[0];
+$stmt="SELECT full_name,ast_delete_phones,ast_admin_access,user_level,user_group,selected_language from vicidial_users where user='$PHP_AUTH_USER';";
+$rslt=mysql_to_mysqli($stmt, $link);
+$num_rows = mysqli_num_rows($rslt);
+if ($num_rows > 0)
+	{
+	$row=mysqli_fetch_row($rslt);
+	$LOGfullname =		$row[0];
+	$LOGast_delete_phones =	$row[1];
+	$LOGast_admin_access =	$row[2];
+	$LOGuser_level =	$row[3];
+	$LOGuser_group =	$row[4];
+	$VUselected_language = 	$row[5];
+	}
+else
+	{
+	header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("Something is wrong. User '$PHP_AUTH_USER' does not exist")."\n";
+	exit;
+	}
 
 # check their permissions
-if ( $ast_delete_phones < 1 )
+if (($LOGast_admin_access < 1) or ($LOGuser_level < 8))
+        {       
+	header ("Content-type: text/html; charset=utf-8");
+        echo _QXZ("You are not authorized to view this section")."\n";
+        exit;
+        }
+if ( $LOGast_delete_phones < 1 )
 	{
 	header ("Content-type: text/html; charset=utf-8");
 	echo _QXZ("You do not have permissions to manage phones")."\n";
 	exit;
 	}
 
-$stmt="SELECT full_name,ast_delete_phones,ast_admin_access,user_level,user_group from vicidial_users where user='$PHP_AUTH_USER';";
-$rslt=mysql_to_mysqli($stmt, $link);
-$row=mysqli_fetch_row($rslt);
-$LOGfullname =				$row[0];
-$LOGast_delete_phones =		$row[1];
-$LOGast_admin_access =		$row[2];
-$LOGuser_level =			$row[3];
-$LOGuser_group =			$row[4];
-
-$stmt="SELECT allowed_campaigns,allowed_reports,admin_viewable_groups,admin_viewable_call_times from vicidial_user_groups where user_group='$LOGuser_group';";
+$stmt="SELECT admin_viewable_groups FROM vicidial_user_groups WHERE user_group='$LOGuser_group';";
 if ($DB) {$DBout .= "|$stmt|\n";}
 $rslt=mysql_to_mysqli($stmt, $link);
-$row=mysqli_fetch_row($rslt);
-$LOGallowed_campaigns =			$row[0];
-$LOGallowed_reports =			$row[1];
-$LOGadmin_viewable_groups =		$row[2];
-$LOGadmin_viewable_call_times =	$row[3];
-
-$LOGadmin_viewable_groupsSQL='';
-$whereLOGadmin_viewable_groupsSQL='';
-if ( (!preg_match('/\-\-ALL\-\-/i',$LOGadmin_viewable_groups)) and (strlen($LOGadmin_viewable_groups) > 3) )
+$num_rows = mysqli_num_rows($rslt);
+if ($num_rows > 0)
 	{
-	$rawLOGadmin_viewable_groupsSQL = preg_replace("/ -/",'',$LOGadmin_viewable_groups);
-	$rawLOGadmin_viewable_groupsSQL = preg_replace("/ /","','",$rawLOGadmin_viewable_groupsSQL);
-	$LOGadmin_viewable_groupsSQL = "and user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
-	$whereLOGadmin_viewable_groupsSQL = "where user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
+	$row=mysqli_fetch_row($rslt);
+	$LOGadmin_viewable_groups = $row[0];
+	$LOGadmin_viewable_groupsSQL='';
+	$whereLOGadmin_viewable_groupsSQL='';
+	if ( (!preg_match('/\-\-ALL\-\-/i',$LOGadmin_viewable_groups)) and (strlen($LOGadmin_viewable_groups) > 3) )
+		{
+		$rawLOGadmin_viewable_groupsSQL = preg_replace("/ -/",'',$LOGadmin_viewable_groups);
+		$rawLOGadmin_viewable_groupsSQL = preg_replace("/ /","','",$rawLOGadmin_viewable_groupsSQL);
+		$LOGadmin_viewable_groupsSQL = "and user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
+		$whereLOGadmin_viewable_groupsSQL = "where user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
+		}
 	}
+else
+        {
+        header ("Content-type: text/html; charset=utf-8");
+        echo _QXZ("Something is wrong. User Group '$LOGuser_group' does not exist")."\n";
+        exit;
+        }
+
 
 
 ?>
@@ -342,7 +363,6 @@ if ($action == "HELP")
 ##### BEGIN Set variables to make header show properly #####
 $ADD =					'999998';
 $hh =					'admin';
-$LOGast_admin_access =	'1';
 $SSoutbound_autodial_active = '1';
 $ADMIN =				'admin.php';
 $page_width='770';
@@ -359,13 +379,6 @@ $subcamp_color =	'#C6C6C6';
 ##### END Set variables to make header show properly #####
 
 require("admin_header.php");
-
-if ( ($LOGast_admin_access < 1) or ($LOGuser_level < 8) )
-	{
-	echo _QXZ("You are not authorized to view this section")."\n";
-	exit;
-	}
-
 
 if ($DB > 0)
 {

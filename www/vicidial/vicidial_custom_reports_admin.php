@@ -5,7 +5,7 @@
 # custom reports and make them available to user groups
 # of their choosing
 #
-# Copyright (C) 2025 Joseph Johnson <freewermadmin@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026 Joseph Johnson <freewermadmin@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 #
@@ -18,12 +18,18 @@
 # 180508-2215 - Added new help display
 # 220221-1926 - Added allow_web_debug system setting
 # 250723-2129 - Fix for issue #1544
+# 261220-0057 - Security fix, disallow domains by default
 #
 
 $startMS = microtime();
 
 require("dbconnect_mysqli.php");
 require("functions.php");
+
+if (file_exists('options.php'))
+        {
+        require('options.php');
+        }
 
 $PHP_AUTH_USER=$_SERVER['PHP_AUTH_USER'];
 $PHP_AUTH_PW=$_SERVER['PHP_AUTH_PW'];
@@ -224,7 +230,7 @@ if ( (!preg_match('/\-\-ALL\-\-/i',$LOGadmin_viewable_groups)) and (strlen($LOGa
 	$whereLOGadmin_viewable_groupsSQL = "where user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
 
 	$allowedUGarray=explode(" ", $rawLOGadmin_viewable_groupsSQL);
-	if (in_array('---ALL---',$custom_reports_user_groups)) 
+	if (is_array($custom_reports_user_groups) && in_array('---ALL---',$custom_reports_user_groups)) 
 		{
 		$custom_reports_user_groups=$allowedUGarray;
 		}
@@ -516,7 +522,16 @@ function RemoveConstant(array_index) {
 	echo "<center><TABLE width=$section_width cellspacing=3>\n";
 	echo "<tr><td align='left' colspan='2'><FONT FACE=\"ARIAL,HELVETICA\" COLOR=BLACK SIZE=2><B>"._QXZ("ADD A NEW CUSTOM REPORT")."</B></FONT></td></tr>\n";
 	echo "<tr bgcolor=#".$SSstd_row2_background."><td align=right>"._QXZ("Report Name").": </td><td align=left><input type=text name=report_name size=20 maxlength=100>$NWB#custom_reports_admin-report_name$NWE</td></tr>\n";
-	echo "<tr bgcolor=#".$SSstd_row2_background."><td align=right>"._QXZ("Domain").": </td><td align=left><input type=text name='domain' id='domain' size=20 maxlength=70> ("._QXZ("leave blank if on same server as dialer admin").")$NWB#custom_reports_admin-domain$NWE</td></tr>\n";
+	echo "<tr bgcolor=#".$SSstd_row2_background."><td align=right>"._QXZ("Domain").": </td><td align=left>";
+	if ($allow_external_domains)
+		{
+		echo "<input type=text name='domain' id='domain' size=20 maxlength=70> ("._QXZ("leave blank if on same server as dialer admin").")";
+		}
+	else
+		{
+		echo "<input type=hidden name='domain' id='domain' value=''><B>Same server only</B>";
+		}
+	echo "$NWB#custom_reports_admin-domain$NWE</td></tr>\n";
 	echo "<tr bgcolor=#".$SSstd_row2_background."><td align=right>"._QXZ("Path Name").": </td><td align=left><input type=text id='path_name' name='path_name' size=20>$NWB#custom_reports_admin-path_name$NWE</td></tr>\n";
 	echo "<tr bgcolor=#".$SSstd_row2_background."><td align=right>"._QXZ("Preset constants").": </td><td align=left>"._QXZ("Variable name").": <input type='text' id='new_preset_name' name='new_preset_name' size='10' maxlength='100'>&nbsp;&nbsp;"._QXZ("Value").": ";
 	echo "<select name='new_preset_value' id='new_preset_value'><option value=''>"._QXZ("Custom value")." --->></option><option value='today'>"._QXZ("today")."</option><option value='yesterday'>"._QXZ("yesterday")."</option><option value='datetime'>"._QXZ("datetime")."</option><option value='filedatetime'>"._QXZ("filedatetime")."</option><option value='6days'>"._QXZ("6days")."</option><option value='7days'>"._QXZ("7days")."</option><option value='8days'>"._QXZ("8days")."</option><option value='13days'>"._QXZ("13days")."</option><option value='14days'>"._QXZ("14days")."</option><option value='15days'>"._QXZ("15days")."</option><option value='30days'>"._QXZ("30days")."</option></select>&nbsp;";
@@ -579,7 +594,16 @@ function RemoveConstant(array_index) {
 			
 			echo "<tr bgcolor='#".$bgcolor."'>";
 			echo "<td align=left><input type=text class='form_field' id='report_name".$id."' name='report_name".$id."' size=20 maxlength=100 value='".$rpt_row["report_name"]."'></td>\n";
-			echo "<td align=left><input type=text class='form_field' id='domain".$id."' name='domain".$id."' size=20 maxlength=70 value='".$rpt_row["domain"]."'></td>\n";
+			echo "<td align=left>";
+			if ($allow_external_domains)
+				{
+				echo "<input type=text class='form_field' id='domain".$id."' name='domain".$id."' size=20 maxlength=70 value='".$rpt_row["domain"]."'>";
+				}
+			else
+				{
+				echo "<input type='hidden' id='domain".$id."' name='domain".$id."' value='".$rpt_row["domain"]."'><font size='1'><B>(Same server only)</B></font>";
+				}
+			echo "</td>\n";
 			echo "<td align=left rowspan='2'><textarea class='form_field' rows='5' cols='35' id='presets_string".$id."' name='presets_string".$id."'>".$custom_variables."</textarea></td>\n";
 			echo "<td align=center nowrap rowspan='2'><a href='".$rpt_row["domain"].$rpt_row["path_name"]."?".$rpt_row["custom_variables"]."' target='_blank'>"._QXZ("TEST LINK")."</a></td>";
 			# echo "<td align=left><select size=1 id=slave".$id." name=slave".$id."><option value='Y'>"._QXZ("Y")."</option><option value='N'>"._QXZ("N")."</option><option value='".$rpt_row["use_slave_server"]."' selected>"._QXZ($rpt_row["use_slave_server"])."</option></select></td>\n";

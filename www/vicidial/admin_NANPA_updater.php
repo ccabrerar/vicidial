@@ -1,7 +1,7 @@
 <?php
 # admin_NANPA_updater.php
 # 
-# Copyright (C) 2024  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # This script is designed to launch NANPA filter batch proccesses through the
 # triggering process
@@ -19,10 +19,11 @@
 # 191013-0814 - Fixes for PHP7
 # 220222-1753 - Added allow_web_debug system setting
 # 240801-1138 - Code updates for PHP8 compatibility
+# 261218-1550 - Security patches for user level/access
 #
 
-$version = '2.14-10';
-$build = '240801-1138';
+$version = '2.14-11';
+$build = '261218-1550';
 $startMS = microtime();
 
 require("dbconnect_mysqli.php");
@@ -86,10 +87,10 @@ if ($SSallow_web_debug < 1) {$DB=0;}
 $cellphone_list_id=preg_replace('/[^0-9]/', '', $cellphone_list_id);
 $landline_list_id=preg_replace('/[^0-9]/', '', $landline_list_id);
 $invalid_list_id=preg_replace('/[^0-9]/', '', $invalid_list_id);
-$exclusion_value=preg_replace('/[\'\"\\\\]/', '', $exclusion_value);
+$exclusion_value=preg_replace('/[\|\$\(\)\'\"\\\\]/', '', $exclusion_value);
 $exclusion_value=preg_replace('/\s/', '\\\\\ ', $exclusion_value);
 $submit_form = preg_replace('/[^-_0-9a-zA-Z]/', '', $submit_form);
-$delete_trigger_id = preg_replace('/[^-_0-9a-zA-Z]/', '', $delete_trigger_id);
+$delete_trigger_id = preg_replace('/[^-_0-9a-zA-Z\.]/', '', $delete_trigger_id);
 $vl_field_update = preg_replace('/[^-_0-9a-zA-Z]/', '', $vl_field_update);
 $vl_field_exclude = preg_replace('/[^-_0-9a-zA-Z]/', '', $vl_field_exclude);
 $activation_delay = preg_replace('/[^- \.\_0-9a-zA-Z]/', '', $activation_delay);
@@ -124,8 +125,8 @@ if ($sl_ct > 0)
 $user_auth=0;
 $auth=0;
 $reports_auth=0;
-$qc_auth=0;
-$auth_message = user_authorization($PHP_AUTH_USER,$PHP_AUTH_PW,'QC',1,0);
+# $qc_auth=0;
+$auth_message = user_authorization($PHP_AUTH_USER,$PHP_AUTH_PW,'',1,0);
 if ( ($auth_message == 'GOOD') or ($auth_message == '2FA') )
 	{
 	$user_auth=1;
@@ -139,18 +140,19 @@ if ( ($auth_message == 'GOOD') or ($auth_message == '2FA') )
 
 if ($user_auth > 0)
 	{
-	$stmt="SELECT count(*) from vicidial_users where user='$PHP_AUTH_USER' and user_level > 7;";
+	$stmt="SELECT count(*) from vicidial_users where user='$PHP_AUTH_USER' and user_level > 7 and view_reports='1';";
 	if ($DB) {echo "|$stmt|\n";}
 	$rslt=mysql_to_mysqli($stmt, $link);
 	$row=mysqli_fetch_row($rslt);
 	$auth=$row[0];
 
+	/*
 	$stmt="SELECT count(*) from vicidial_users where user='$PHP_AUTH_USER' and user_level > 6 and view_reports='1';";
 	if ($DB) {echo "|$stmt|\n";}
 	$rslt=mysql_to_mysqli($stmt, $link);
 	$row=mysqli_fetch_row($rslt);
 	$reports_auth=$row[0];
-
+	
 	$stmt="SELECT count(*) from vicidial_users where user='$PHP_AUTH_USER' and user_level > 1 and qc_enabled='1';";
 	if ($DB) {echo "|$stmt|\n";}
 	$rslt=mysql_to_mysqli($stmt, $link);
@@ -158,7 +160,7 @@ if ($user_auth > 0)
 	$qc_auth=$row[0];
 
 	$reports_only_user=0;
-	$qc_only_user=0;
+	# $qc_only_user=0;
 	if ( ($reports_auth > 0) and ($auth < 1) )
 		{
 		$ADD=999999;
@@ -172,7 +174,9 @@ if ($user_auth > 0)
 			}
 		$qc_only_user=1;
 		}
-	if ( ($qc_auth < 1) and ($reports_auth < 1) and ($auth < 1) )
+	*/
+
+	if ( $auth < 1 ) # ($qc_auth < 1) and ($reports_auth < 1) and
 		{
 		$VDdisplayMESSAGE = _QXZ("You do not have permission to be here");
 		Header ("Content-type: text/html; charset=utf-8");
@@ -211,7 +215,7 @@ if (strlen($active_voicemail_server)<7)
 
 if ($delete_trigger_id) 
 	{
-	$delete_stmt="delete from vicidial_process_triggers where trigger_id='$delete_trigger_id'";
+	$delete_stmt="delete from vicidial_process_triggers where trigger_id='$delete_trigger_id' and user='$PHP_AUTH_USER'";
 	$delete_rslt=mysql_to_mysqli($delete_stmt, $link);
 	}
 

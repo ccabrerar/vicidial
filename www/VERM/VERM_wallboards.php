@@ -363,7 +363,7 @@ $view_widgets["queues"][5]=array(
 	"widget_type" => "LIVE_QUEUE_INFO",
 	"widget_queue" => "$VERM_default_inb_widget_queue2",
 	"widget_width" => 1,
-	"widget_title" => substr(_QXZ("$VERM_default_inb_widget_queue2"), 0, 20),
+	"widget_title" => substr(_QXZ("$VERM_default_inb_widget_queue2_name"), 0, 20),
 	"widget_order" => 6,
 	"widget_is_row" => "N"
 );
@@ -426,7 +426,6 @@ $view_widgets["queues"][12]=array(
 	"widget_is_row" => "Y",
 	"widget_rowspan" => 2
 );
-
 
 ##########
 $view_widgets["agents"][0]=array(

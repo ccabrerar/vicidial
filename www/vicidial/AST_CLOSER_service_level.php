@@ -1,7 +1,7 @@
 <?php 
 # AST_CLOSER_service_level.php
 # 
-# Copyright (C) 2022  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 #
@@ -43,6 +43,7 @@
 # 180502-2115 - Added new help display
 # 190930-1647 - Fixed PHP7 array issue
 # 220303-0905 - Added allow_web_debug system setting
+# 261220-0119 - PHP8 fixes
 #
 
 $startMS = microtime();
@@ -527,14 +528,6 @@ $EQdate_ARY =	explode(' ',$query_date_END);
 $EQday_ARY =	explode('-',$EQdate_ARY[0]);
 $EQtime_ARY =	explode(':',$EQdate_ARY[1]);
 
-$SQday_ARY[0] = intval($SQday_ARY[0]);
-$SQday_ARY[1] = intval($SQday_ARY[1]);
-$SQday_ARY[2] = intval($SQday_ARY[2]);
-
-$EQday_ARY[0] = intval($EQday_ARY[0]);
-$EQday_ARY[1] = intval($EQday_ARY[1]);
-$EQday_ARY[2] = intval($EQday_ARY[2]);
-
 $SQepochDAY = mktime(0, 0, 0, $SQday_ARY[1], $SQday_ARY[2], $SQday_ARY[0]);
 $SQepoch = mktime($SQtime_ARY[0], $SQtime_ARY[1], $SQtime_ARY[2], $SQday_ARY[1], $SQday_ARY[2], $SQday_ARY[0]);
 $EQepoch = mktime($EQtime_ARY[0], $EQtime_ARY[1], $EQtime_ARY[2], $EQday_ARY[1], $EQday_ARY[2], $EQday_ARY[0]);
@@ -997,7 +990,8 @@ $CSV_text.="\"TOTALS\",\"$FtotDROPS\",\"$FtotDROPSpct%\",\"$FtotDROPSavg\",\"$Ft
 		for ($d=0; $d<count($graph_stats); $d++) {
 			$labels.="\"".preg_replace('/ +/', ' ', $graph_stats[$d][0])."\",";
 			$data.="\"".$graph_stats[$d][$dataset_index]."\","; 
-			$current_graph_total+=$graph_stats[$d][$dataset_index];
+			$current_graph_total+=(!($graph_stats[$d][$dataset_index]) ? 0 : $graph_stats[$d][$dataset_index]);
+			# $current_graph_total+=$graph_stats[$d][$dataset_index];
 			$bgcolor=$backgroundColor[($d%count($backgroundColor))];
 			$hbgcolor=$hoverBackgroundColor[($d%count($hoverBackgroundColor))];
 			$hbcolor=$hoverBorderColor[($d%count($hoverBorderColor))];
@@ -1338,7 +1332,8 @@ for ($q=0; $q<count($graph_array); $q++) {
 	for ($d=0; $d<count($graph_stats); $d++) {
 		$labels.="\"".$graph_stats[$d][0]."\",";
 		$data.="\"".$graph_stats[$d][1]."\",";
-		$current_graph_total+=$graph_stats[$d][1];
+		$current_graph_total+=(!($graph_stats[$d][1]) ? 0 : $graph_stats[$d][1]);
+		# $current_graph_total+=$graph_stats[$d][1];
 		$bgcolor=$backgroundColor[($d%count($backgroundColor))];
 		$hbgcolor=$hoverBackgroundColor[($d%count($hoverBackgroundColor))];
 		$hbcolor=$hoverBorderColor[($d%count($hoverBorderColor))];
