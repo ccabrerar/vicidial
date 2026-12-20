@@ -120,10 +120,11 @@
 # 250830-2102 - Added stereo_recording function
 # 260302-1142 - Code updates for PHP8 compatibility
 # 261217-0946 - Updated variable filtering
+# 261220-0102 - More variable filtering updates
 #
 
-$version = '2.14-85';
-$build = '261217-0946';
+$version = '2.14-86';
+$build = '261220-0102';
 $php_script = 'api.php';
 
 $startMS = microtime();
@@ -539,6 +540,7 @@ if ($non_latin < 1)
 	$recipient_type = preg_replace("/[^\_a-zA-Z]/","",$recipient_type);
 	$notification_text = preg_replace('/;|#/','',$notification_text);
 		$notification_text = preg_replace('/\+/',' ',$notification_text);
+		$notification_text = strip_tags($notification_text);
  	$notification_retry = preg_replace("/[^YN]/i", "", $notification_retry);
 	$text_size = preg_replace("/[^0-9]/","",$text_size);
 	$text_font = preg_replace("/[^\,\- a-zA-Z]/","",$text_font);
@@ -5675,7 +5677,7 @@ if ($function == 'send_notification')
 			if(strlen($notification_text)>0)
 				{
 				$SQL_columns.="notification_text, text_size, text_font, text_weight, text_color, ";
-				$SQL_values.="'$notification_text', '$text_size', '$text_font', '$text_weight', '$text_color', ";
+				$SQL_values.="'".mysqli_real_escape_string($link, $notification_text)."', '$text_size', '$text_font', '$text_weight', '$text_color', ";
 				$valid_request=1;
 				}
 

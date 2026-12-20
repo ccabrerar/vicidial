@@ -812,8 +812,7 @@ if ($ACTION == 'refresh')
 
 			### see if chats/emails are enabled, and if so how many of each are waiting
 			# 03041 and 03042 are the error logs for this
-			$live_agents_comments='';
-
+			
 			$chat_email_stmt="select allow_chats, allow_emails from system_settings;";
 			$chat_email_rslt=mysql_to_mysqli($chat_email_stmt, $link);
 			$chat_email_row=mysqli_fetch_row($chat_email_rslt);

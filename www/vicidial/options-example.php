@@ -170,6 +170,9 @@ $hide_timeclock_link	= '0';
 # View Message link for Voicemail modify admin page, "voicemail_id" in URL will be replaced with current voicemail ID
 $vm_view_messages_link = '';
 
+# Allow external domain use when creating custom reports
+$allow_external_domains=0;
+
 # CORS settings: (to enable, customize the variables below, and uncomment the "require_once('adminCORS.php');" line at the bottom)
 # (NOTE: The first 3 variables must be set for these features to be active)
 $CORS_allowed_origin		= '';	# if multiple origins allowed, separate them by a pipe (also allows PHP preg syntax)

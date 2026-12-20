@@ -1,19 +1,21 @@
 <?php
 # VERM_wallboard_widgets.php - Vicidial Enhanced Reporting widget-generating script
 #
-# Copyright (C) 2024  Matt Florell <vicidial@gmail.com>, Joe Johnson <joej@vicidial.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>, Joe Johnson <joej@vicidial.com>    LICENSE: AGPLv2
 # 
 # CHANGELOG:
 # 220825-1601 - First build
 # 240801-1130 - Code updates for PHP8 compatibility
 # 250623-1714 - Changed $report_name variable to work with slave database setting
+# 261220-0105 - Variable filtering fixes
 #
+
 $report_name="VERM Reports";
 
 $startMS = microtime();
 
-#$version = '2.14-873';
-#$build = '230127-1750';
+#$version = '2.14-874';
+#$build = '261220-0105';
 
 header ("Content-type: text/html; charset=utf-8");
 
@@ -223,8 +225,11 @@ if (isset($_GET["widget_alarms"]))			{$widget_alarms=$_GET["widget_alarms"];}
 #	elseif (isset($_POST["widget_colors2"]))	{$widget_colors2=$_POST["widget_colors2"];}
 
 $widget_title = preg_replace("/\n|\r|'|\"|\\\\|;|\|/","",$widget_title);
+$widget_title = strip_tags($widget_title);
 $widget_text = preg_replace("/\n|\r|'|\"|\\\\|;|\|/","",$widget_text);
+$widget_text = strip_tags($widget_text);
 $widget_sla_level = preg_replace("/[^\>\<\=\!0-9]/","",$widget_sla_level);
+$widget_sla_level = strip_tags($widget_sla_level);
 
 if ($non_latin < 1)
 	{

@@ -1,7 +1,7 @@
 <?php
 # admin_email_accounts.php
 # 
-# Copyright (C) 2022  Joe Johnson, Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Joe Johnson, Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # This page manages the inbound email accounts in ViciDial
 #
@@ -25,10 +25,11 @@
 # 180219-1233 - Fixed translation issue #1069
 # 180502-2215 - Added new help display
 # 220222-0906 - Added allow_web_debug system setting
+# 261220-0112 - Permissions fixes
 #
 
-$admin_version = '2.14-19';
-$build = '220222-0906';
+$admin_version = '2.14-20';
+$build = '261220-0112';
 
 $sh="emails"; 
 
@@ -282,6 +283,8 @@ $LOGadmin_viewable_groupsSQL='';
 $whereLOGadmin_viewable_groupsSQL='';
 $valLOGadmin_viewable_groupsSQL='';
 $vmLOGadmin_viewable_groupsSQL='';
+
+$UUgroups_list='';
 if ( (!preg_match("/\-\-ALL\-\-/i",$LOGadmin_viewable_groups)) and (strlen($LOGadmin_viewable_groups) > 3) )
 	{
 	$rawLOGadmin_viewable_groupsSQL = preg_replace("/ -/",'',$LOGadmin_viewable_groups);
@@ -290,15 +293,44 @@ if ( (!preg_match("/\-\-ALL\-\-/i",$LOGadmin_viewable_groups)) and (strlen($LOGa
 	$whereLOGadmin_viewable_groupsSQL = "where user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
 	$valLOGadmin_viewable_groupsSQL = "and val.user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
 	$vmLOGadmin_viewable_groupsSQL = "and vm.user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
+
+	$stmt="SELECT user_group,group_name from vicidial_user_groups $whereLOGadmin_viewable_groupsSQL order by user_group;";
+	$rslt=mysql_to_mysqli($stmt, $link);
+	$UUgroups_to_print = mysqli_num_rows($rslt);
+	$o=0;
+	while ($UUgroups_to_print > $o) 
+		{
+		$rowx=mysqli_fetch_row($rslt);
+		$UUgroups_list .= "<option value=\"$rowx[0]\">$rowx[0] - $rowx[1]</option>\n";
+		$o++;
+		}
 	}
-else 
-	{$admin_viewable_groupsALL=1;}
+else if ((preg_match("/\-\-ALL\-\-/i",$LOGadmin_viewable_groups)))
+	{
+	$admin_viewable_groupsALL=1;
+	$UUgroups_list .= "<option value=\"---ALL---\">"._QXZ("All Admin User Groups")."</option>\n";
+
+	$stmt="SELECT user_group,group_name from vicidial_user_groups $whereLOGadmin_viewable_groupsSQL order by user_group;";
+	$rslt=mysql_to_mysqli($stmt, $link);
+	$UUgroups_to_print = mysqli_num_rows($rslt);
+	$o=0;
+	while ($UUgroups_to_print > $o) 
+		{
+		$rowx=mysqli_fetch_row($rslt);
+		$UUgroups_list .= "<option value=\"$rowx[0]\">$rowx[0] - $rowx[1]</option>\n";
+		$o++;
+		}
+	}
+
+#if ($admin_viewable_groupsALL > 0)
+#	{$UUgroups_list = "<option value=\"---ALL---\">"._QXZ("All Admin User Groups")."</option>\n".$UUgroups_list;}
+
+
 $regexLOGadmin_viewable_groups = " $LOGadmin_viewable_groups ";
 
-$UUgroups_list='';
-if ($admin_viewable_groupsALL > 0)
-	{$UUgroups_list .= "<option value=\"---ALL---\">"._QXZ("All Admin User Groups")."</option>\n";}
+/*
 $stmt="SELECT user_group,group_name from vicidial_user_groups $whereLOGadmin_viewable_groupsSQL order by user_group;";
+echo $stmt;
 $rslt=mysql_to_mysqli($stmt, $link);
 $UUgroups_to_print = mysqli_num_rows($rslt);
 $o=0;
@@ -308,6 +340,7 @@ while ($UUgroups_to_print > $o)
 	$UUgroups_list .= "<option value=\"$rowx[0]\">$rowx[0] - $rowx[1]</option>\n";
 	$o++;
 	}
+*/
 
 $stmt="SELECT group_id,group_name from vicidial_inbound_groups where group_handling='EMAIL' $LOGadmin_viewable_groupsSQL order by group_id;";
 #	$stmt="SELECT group_id,group_name from vicidial_inbound_groups where group_id NOT IN('AGENTDIRECT') order by group_id";
@@ -412,6 +445,11 @@ if ($SSemail_enabled < 1)
 	exit;
 	}
 
+if (strlen($UUgroups_list) == 0)
+	{
+	echo _QXZ("You do not have any user group permissions")."\n";
+	exit;
+	}
 
 # $NWB = " &nbsp; <a href=\"javascript:openNewWindow('help.php?ADD=99999";
 # $NWE = "')\"><IMG SRC=\"help.png\" WIDTH=20 HEIGHT=20 BORDER=0 ALT=\"HELP\" ALIGN=TOP></A>";
@@ -551,7 +589,7 @@ else if ($stage=="COPY")
 if ($eact == "COPY")
 	{
 	##### get lists listing for dynamic pulldown
-	$stmt="SELECT email_account_id, email_account_name from vicidial_email_accounts order by email_account_id";
+	$stmt="SELECT email_account_id, email_account_name from vicidial_email_accounts $whereLOGadmin_viewable_groupsSQL order by email_account_id";
 	$rsltx=mysql_to_mysqli($stmt, $link);
 	$accounts_to_print = mysqli_num_rows($rsltx);
 	$accounts_list='';
@@ -697,7 +735,7 @@ else if ($eact == "ADD")
 		echo "<tr bgcolor=#$SSstd_row4_background><td align=right>"._QXZ("Email Account Type").": </td><td align=left><select size=1 name=email_account_type><option value='INBOUND'>"._QXZ("INBOUND")."</option></select>$NWB#email_accounts-email_account_type$NWE</td></tr>\n";
 		echo "<tr bgcolor=#$SSstd_row4_background><td align=right>"._QXZ("Admin User Group").": </td><td align=left><select size=1 name=user_group>\n";
 		echo "$UUgroups_list";
-		echo "<option SELECTED value=\"---ALL---\">"._QXZ("All Admin User Groups")."</option>\n";
+		# echo "<option SELECTED value=\"---ALL---\">"._QXZ("All Admin User Groups")."</option>\n";
 		echo "</select>$NWB#email_accounts-admin_user_group$NWE</td></tr>\n";
 		echo "<tr bgcolor=#$SSstd_row4_background><td align=right>"._QXZ("Email Account Protocol").": </td><td align=left><select size=1 name=protocol><option SELECTED>IMAP</option><option>POP3</option></select>$NWB#email_accounts-protocol$NWE</td></tr>\n";
 		echo "<tr bgcolor=#$SSstd_row4_background><td align=right>"._QXZ("Auth Mode for POP3 protocol only").": </td><td align=left><select size=1 name=pop3_auth_mode><option SELECTED value='BEST'>"._QXZ("BEST")."</option><option value='PASS'>"._QXZ("PASS")."</option><option>APOP</option><option>CRAM-MD5</option></select>$NWB#email_accounts-pop3_auth_mode$NWE</td></tr>\n";
@@ -763,6 +801,12 @@ else if (($eact=="DELETE" || $eact=="UPDATE") && $email_account_id)
 		$list_id=$row["list_id"];
 		$default_list_id=$row["default_list_id"];
 		$email_account_type=$row["email_account_type"];
+
+		if(!preg_match("/\'$user_group\'/", $rawLOGadmin_viewable_groupsSQL) && !preg_match('/\-\-\-ALL\-\-\-/', $regexLOGadmin_viewable_groups)  && !preg_match('/\-\-\-ALL\-\-\-/', $user_group))
+			{
+			echo _QXZ("You do not have permission to view this email account (user group)")."\n";
+			exit;
+			}
 
 		if ($eact=="DELETE" && $email_account_id)  
 			{
@@ -879,11 +923,22 @@ else if (($eact=="DELETE" || $eact=="UPDATE") && $email_account_id)
 		echo "<option value='Y'>"._QXZ("Y")."</option><option value='N'>"._QXZ("N")."</option></select>$NWB#email_accounts-email_account_active$NWE</td></tr>\n";
 		echo "<tr bgcolor=#$SSstd_row4_background><td align=right>"._QXZ("Email Account Description").": </td><td align=left><input type=text name=email_account_description size=70 maxlength=255 value='$email_account_description'>$NWB#email_accounts-email_account_description$NWE</td></tr>\n";
 		echo "<tr bgcolor=#$SSstd_row4_background><td align=right>"._QXZ("Email Account Type").": </td><td align=left><select size=1 name=email_account_type><option value='$email_account_type' selected>"._QXZ("$email_account_type")."</option><option value='INBOUND'>"._QXZ("INBOUND")."</option></select>$NWB#email_accounts-email_account_type$NWE</td></tr>\n";
-		echo "<tr bgcolor=#$SSstd_row4_background><td align=right>"._QXZ("Admin User Group").": </td><td align=left><select size=1 name=user_group>\n";
-		echo "<option value='$user_group' selected>"._QXZ("$user_group")."</option>";
-		echo "$UUgroups_list";
-		echo "<option SELECTED value=\"---ALL---\">"._QXZ("All Admin User Groups")."</option>\n";
-		echo "</select>$NWB#email_accounts-admin_user_group$NWE</td></tr>\n";
+		echo "<tr bgcolor=#$SSstd_row4_background><td align=right>"._QXZ("Admin User Group").": </td><td align=left>";
+	
+		if (preg_match('/\-\-\-ALL\-\-\-/', $user_group) && $admin_viewable_groupsALL<1)
+			{
+			echo "<input type='hidden' name='user_group' id='user_group' value='$user_group'><B>All Admin User Groups</B>&nbsp;&nbsp;&nbsp;";
+			}
+		else
+			{
+			echo "<select size=1 name=user_group>\n";
+			echo "<option value='$user_group' selected>".(!preg_match('/\-\-\-ALL\-\-\-/', $user_group) ? _QXZ("$user_group") : "All Admin User Groups")."</option>";
+			echo "$UUgroups_list";
+			# echo "<option SELECTED value=\"---ALL---\">"._QXZ("All Admin User Groups")."</option>\n";
+			echo "</select>";
+			}
+		
+		echo "$NWB#email_accounts-admin_user_group$NWE</td></tr>\n";
 		echo "<tr bgcolor=#$SSstd_row4_background><td align=right>"._QXZ("Email Account Protocol").": </td><td align=left><select size=1 name=protocol><option>IMAP</option><option>POP3</option><option SELECTED>$protocol</option></select>$NWB#email_accounts-protocol$NWE</td></tr>\n";
 		echo "<tr bgcolor=#$SSstd_row4_background><td align=right>"._QXZ("Auth Mode for POP3 protocol only").": </td><td align=left><select size=1 name=pop3_auth_mode><option value='BEST'>"._QXZ("BEST")."</option><option value='PASS'>"._QXZ("PASS")."</option><option>APOP</option><option>CRAM-MD5</option><option SELECTED value='$pop3_auth_mode'>"._QXZ("$pop3_auth_mode")."</option></select>$NWB#email_accounts-pop3_auth_mode$NWE</td></tr>\n";
 		echo "<tr bgcolor=#$SSstd_row4_background><td align=right>"._QXZ("Email Reply-to Address").": </td><td align=left><input type=text name=email_replyto_address size=70 maxlength=255 value='$email_replyto_address'>$NWB#email_accounts-email_replyto_address$NWE</td></tr>\n";

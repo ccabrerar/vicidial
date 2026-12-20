@@ -18,6 +18,7 @@
 # 220220-1940 - Added allow_web_debug system setting
 # 240801-1130 - Code updates for PHP8 compatibility
 # 261027-1852 - Added admin chat history access
+# 261220-0109 - Permissions fixed
 #
 
 require("dbconnect_mysqli.php");
@@ -43,8 +44,8 @@ if (isset($_GET["group_id"]))						{$group_id=$_GET["group_id"];}
 	elseif (isset($_POST["group_id"]))				{$group_id=$_POST["group_id"];}
 if (isset($_GET["user"]))							{$user=$_GET["user"];}
 	elseif (isset($_POST["user"]))					{$user=$_POST["user"];}
-if (isset($_GET["user_level"]))						{$user_level=$_GET["user_level"];}
-	elseif (isset($_POST["user_level"]))			{$user_level=$_POST["user_level"];}
+# if (isset($_GET["user_level"]))						{$user_level=$_GET["user_level"];}
+#	elseif (isset($_POST["user_level"]))			{$user_level=$_POST["user_level"];}
 if (isset($_GET["keepalive"]))						{$keepalive=$_GET["keepalive"];}
 	elseif (isset($_POST["keepalive"]))				{$keepalive=$_POST["keepalive"];}
 if (isset($_GET["current_message_count"]))			{$current_message_count=$_GET["current_message_count"];}
@@ -71,7 +72,7 @@ if(isset($available_agents)) {$available_agents = preg_replace('/[^-\_0-9a-zA-Z]
 if(isset($show_email)) {$show_email = preg_replace('/[^-\_0-9a-zA-Z]/','',$show_email);}
 if(isset($chat_message)) {$chat_message = preg_replace('/\|/', '&#124;', $chat_message);}
 if(isset($action)) {$action = preg_replace('/[^-\_0-9a-zA-Z]/','',$action);}
-if(isset($user_level)) {$user_level = preg_replace('/[^-\_0-9a-zA-Z]/','',$user_level);}
+# if(isset($user_level)) {$user_level = preg_replace('/[^-\_0-9a-zA-Z]/','',$user_level);}
 if(isset($keepalive)) {$keepalive = preg_replace('/[^-\_0-9a-zA-Z]/','',$keepalive);}
 if(isset($current_message_count)) {$current_message_count = preg_replace('/[^-\_0-9a-zA-Z]/','',$current_message_count);}
 
@@ -309,8 +310,8 @@ if ($action=="update_chat_window" && $chat_id && $chat_member_name) {
 
 
 		## GRAB ARCHIVED CHAT MESSAGES AND DISPLAY THEM
-		if (!$user_level || $user_level==0) {$user_level_clause=" and chat_level='0' ";} else {$user_level_clause="";}
-		$stmt="SELECT * from vicidial_chat_log_archive where chat_id='$chat_id' $user_level_clause order by message_time asc";
+		# if (!$user_level || $user_level==0) {$user_level_clause=" and chat_level='0' ";} else {$user_level_clause="";}
+		$stmt="SELECT * from vicidial_chat_log_archive where chat_id='$chat_id' and chat_level='0' order by message_time asc";
 		$rslt=mysql_to_mysqli($stmt, $link);
 		while ($row=mysqli_fetch_row($rslt)) {
 			$chat_color_key=array_search("$row[4]", $chat_members);
@@ -386,9 +387,8 @@ if ($action=="update_chat_window" && $chat_id && $chat_member_name) {
 
 
 				## GRAB CHAT MESSAGES AND DISPLAY THEM
-				if (!$user_level || $user_level==0) {$user_level_clause=" and chat_level='0' ";} else {$user_level_clause="";}
-
-				$stmt="SELECT * from vicidial_chat_log where chat_id='$chat_id' $user_level_clause order by message_time asc";
+				# if (!$user_level || $user_level==0) {$user_level_clause=" and chat_level='0' ";} else {$user_level_clause="";}
+				$stmt="SELECT * from vicidial_chat_log where chat_id='$chat_id' and chat_level='0' order by message_time asc";
 
 				echo "<table border='0' cellpadding='3' width='100%'>\n";
 				$rslt=mysql_to_mysqli($stmt, $link);
@@ -439,9 +439,8 @@ if ($action=="update_chat_window" && $chat_id && $chat_member_name) {
 
 
 				## GRAB CHAT MESSAGES AND DISPLAY THEM
-				if (!$user_level || $user_level==0) {$user_level_clause=" and chat_level='0' ";} else {$user_level_clause="";}
-
-				$stmt="SELECT * from vicidial_chat_log where chat_id='$chat_id' $user_level_clause order by message_time asc";
+				# if (!$user_level || $user_level==0) {$user_level_clause=" and chat_level='0' ";} else {$user_level_clause="";}
+				$stmt="SELECT * from vicidial_chat_log where chat_id='$chat_id' and chat_level='0' order by message_time asc";
 
 				echo "<table border='0' cellpadding='3' width='100%'>\n";
 				$rslt=mysql_to_mysqli($stmt, $link);
