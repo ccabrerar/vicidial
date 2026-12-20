@@ -779,7 +779,7 @@ else
 				$LOGallowed_campaignsSQL = "and campaign_id IN('$rawLOGallowed_campaignsSQL')";
 				$whereLOGallowed_campaignsSQL = "where campaign_id IN('$rawLOGallowed_campaignsSQL')";
 				}
-			$stmt="SELECT list_id from vicidial_lists $whereLOGadmin_viewable_groupsSQL order by list_id;";
+			$stmt="SELECT list_id from vicidial_lists $whereLOGallowed_campaignsSQL order by list_id;";
 			if ($DB>0) {echo "|$stmt|\n";}
 			$rslt=mysql_to_mysqli($stmt, $link);
 			$lists_to_print = mysqli_num_rows($rslt);
@@ -5620,7 +5620,7 @@ if ($function == 'send_notification')
 					{
 					$row=mysqli_fetch_row($rslt);
 					$LOGallowed_campaigns =			$row[0];
-					$LOGadmin_viewable_groups =			$row[1];
+					$LOGadmin_viewable_groups =		$row[1];
 					if ($recipient_type=="CAMPAIGN" && (!preg_match('/\-ALL/i', $LOGallowed_campaigns)) && !preg_match("/ $recipient /i", $LOGallowed_campaigns) )
 						{
 						$result = _QXZ("ERROR");
