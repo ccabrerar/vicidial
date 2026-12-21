@@ -41,6 +41,7 @@
 # 220224-1041 - Added allow_web_debug system setting
 # 260822-0834 - Fix for Issue #1564
 # 260904-1419 - Fix for Issue #1560
+# 261221-1421 - Permissions fixes
 #
 
 $startMS = microtime();
@@ -268,6 +269,24 @@ if ( (!preg_match('/\-ALL/i', $LOGallowed_campaigns)) )
 	$rawLOGallowed_campaignsSQL = preg_replace("/ -/",'',$LOGallowed_campaigns);
 	$rawLOGallowed_campaignsSQL = preg_replace("/ /","','",$rawLOGallowed_campaignsSQL);
 	$LOGallowed_campaignsSQL = "and campaign_id IN('$rawLOGallowed_campaignsSQL')";
+	$where_allowed_campaignsSQL = "where campaign_id IN('$rawLOGallowed_campaignsSQL')";
+	}
+
+
+$lists_stmt = "SELECT list_id FROM vicidial_lists $where_allowed_campaignsSQL ORDER BY list_id";
+if ($DB) { echo "|$lists_stmt|\n"; }
+$lists_rslt = mysql_to_mysqli($lists_stmt, $link);
+$lists_ary = [];
+$allowed_listsSQL = '';
+$where_allowed_listsSQL = '';
+while ($row = $lists_rslt->fetch_row())
+	{
+	$lists_ary[] = $row[0];
+	}
+if (!empty($lists_ary))
+	{ 
+	$allowed_listsSQL = "and list_id IN ('" . implode("', '", $lists_ary) . "')";
+	$where_allowed_listsSQL = "where list_id IN ('" . implode("', '", $lists_ary) . "')";
 	}
 
 if ($download_type == 'systemdnc')
@@ -439,9 +458,9 @@ else
 	{
 	##### list download validation #####
 	$event_code_type='LIST';
-	$stmt="select count(*) from vicidial_lists where list_id='$list_id' $LOGallowed_campaignsSQL;";
+	$stmt="select count(*) from vicidial_lists where list_id='$list_id' $LOGallowed_campaignsSQL $allowed_listsSQL;";
 	if ($list_id=='ALL-LISTS')
-		{$stmt="select count(*) from vicidial_lists where list_id > 0 $LOGallowed_campaignsSQL;";}
+		{$stmt="select count(*) from vicidial_lists where list_id > 0 $LOGallowed_campaignsSQL $allowed_listsSQL;";}
 	$rslt=mysql_to_mysqli($stmt, $link);
 	if ($DB) {echo "$stmt\n";}
 	$count_to_print = mysqli_num_rows($rslt);
@@ -458,9 +477,9 @@ else
 		exit;
 		}
 
-	$stmt="select count(*) from vicidial_list where list_id='$list_id';";
+	$stmt="select count(*) from vicidial_list where list_id='$list_id' $allowed_listsSQL;";
 	if ($list_id=='ALL-LISTS')
-		{$stmt="select count(*) from vicidial_list where list_id > 0;";}
+		{$stmt="select count(*) from vicidial_list where list_id > 0 $allowed_listsSQL;";}
 	$rslt=mysql_to_mysqli($stmt, $link);
 	if ($DB) {echo "$stmt\n";}
 	$count_to_print = mysqli_num_rows($rslt);
@@ -522,11 +541,11 @@ else
 	{
 	$TXTfilename = "LIST_$list_id$US$FILE_TIME.txt";
 	$list_id_header='';
-	$stmt="select lead_id,entry_date,modify_date,status,user,vendor_lead_code,source_id,list_id,gmt_offset_now,called_since_last_reset,phone_code,phone_number,title,first_name,middle_initial,last_name,address1,address2,address3,city,state,province,postal_code,country_code,gender,date_of_birth,alt_phone,email,security_phrase,comments,called_count,last_local_call_time,rank,owner,entry_list_id $extended_vl_fields_SQL from vicidial_list where list_id='$list_id'";
+	$stmt="select lead_id,entry_date,modify_date,status,user,vendor_lead_code,source_id,list_id,gmt_offset_now,called_since_last_reset,phone_code,phone_number,title,first_name,middle_initial,last_name,address1,address2,address3,city,state,province,postal_code,country_code,gender,date_of_birth,alt_phone,email,security_phrase,comments,called_count,last_local_call_time,rank,owner,entry_list_id $extended_vl_fields_SQL from vicidial_list where list_id='$list_id' $allowed_listsSQL";
 	if ($list_id=='ALL-LISTS')
 		{
 		$list_id_header="list_id\t";   
-		$stmt="select list_id,lead_id,entry_date,modify_date,status,user,vendor_lead_code,source_id,list_id,gmt_offset_now,called_since_last_reset,phone_code,phone_number,title,first_name,middle_initial,last_name,address1,address2,address3,city,state,province,postal_code,country_code,gender,date_of_birth,alt_phone,email,security_phrase,comments,called_count,last_local_call_time,rank,owner,entry_list_id $extended_vl_fields_SQL from vicidial_list where list_id > 0";
+		$stmt="select list_id,lead_id,entry_date,modify_date,status,user,vendor_lead_code,source_id,list_id,gmt_offset_now,called_since_last_reset,phone_code,phone_number,title,first_name,middle_initial,last_name,address1,address2,address3,city,state,province,postal_code,country_code,gender,date_of_birth,alt_phone,email,security_phrase,comments,called_count,last_local_call_time,rank,owner,entry_list_id $extended_vl_fields_SQL from vicidial_list where list_id > 0 $allowed_listsSQL";
 		}
 	$header_row = $list_id_header . "lead_id\tentry_date\tmodify_date\tstatus\tuser\tvendor_lead_code\tsource_id\tlist_id\tgmt_offset_now\tcalled_since_last_reset\tphone_code\tphone_number\ttitle\tfirst_name\tmiddle_initial\tlast_name\taddress1\taddress2\taddress3\tcity\tstate\tprovince\tpostal_code\tcountry_code\tgender\tdate_of_birth\talt_phone\temail\tsecurity_phrase\tcomments\tcalled_count\tlast_local_call_time\trank\towner\tentry_list_id$extended_vl_fields_HEADER";
 	$header_columns='';
@@ -658,7 +677,7 @@ if ( ($custom_fields_enabled > 0) and ($event_code_type=='LIST') )
 	$valid_custom_table=0;
 	if ($list_id=='ALL-LISTS')
 		{
-		$stmtA = "SELECT list_id from vicidial_lists;";
+		$stmtA = "SELECT list_id from vicidial_lists $where_allowed_listsSQL;";
 		$rslt=mysql_to_mysqli($stmtA, $link);
 		if ($DB) {echo "$stmtA\n";}
 		$lists_ct = mysqli_num_rows($rslt);

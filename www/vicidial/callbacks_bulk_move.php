@@ -1,7 +1,7 @@
 <?php
 # callbacks_bulk_move.php
 # 
-# Copyright (C) 2024  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 # 150218-0923 - First build based on callbacks_bulk_change.php
@@ -14,6 +14,7 @@
 # 231129-1404 - 'SQL/x' variable bug fix
 # 240801-1130 - Code updates for PHP8 compatibility
 # 241115-1501 - Fixes for purging of callbacks
+# 261221-1422 - Restrict users to user_level 9 with all campaign permissions
 #
 
 require("dbconnect_mysqli.php");
@@ -204,13 +205,19 @@ else
 	{
 	$ul_clause="where user_level<$user_level";
 	}
-
+if ($user_level < 9)
+	{
+        Header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("You must have a user level of 9 to move callbacks in bulk").": |$PHP_AUTH_USER|$user_level|\n";
+	exit;
+	}
 if ($LOGmodify_leads < 1)
 	{
 	Header ("Content-type: text/html; charset=utf-8");
 	echo _QXZ("You do not have permissions to modify leads").": |$PHP_AUTH_USER|\n";
 	exit;
 	}
+
 
 $stmt="SELECT allowed_campaigns,allowed_reports,admin_viewable_groups,admin_viewable_call_times from vicidial_user_groups where user_group='$LOGuser_group';";
 if ($DB) {echo "|$stmt|\n";}
@@ -220,6 +227,13 @@ $LOGallowed_campaigns =			$row[0];
 $LOGallowed_reports =			$row[1];
 $LOGadmin_viewable_groups =		$row[2];
 $LOGadmin_viewable_call_times =	$row[3];
+
+if (!preg_match('/\-ALL/i', $LOGallowed_campaigns))
+	{
+        Header ("Content-type: text/html; charset=utf-8");
+        echo _QXZ("Your user group must grant you access to all campaigns to move callbacks in bulk").": |$PHP_AUTH_USER|\n";
+        exit;
+	}
 
 $LOGallowed_campaignsSQL='';
 $whereLOGallowed_campaignsSQL='';
