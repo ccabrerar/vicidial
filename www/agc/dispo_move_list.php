@@ -69,6 +69,7 @@
 # 210616-2046 - Added optional CORS support, see options.php for details
 # 220219-2253 - Added allow_web_debug system setting
 # 260302-1218 - Code updates for PHP8 compatibility
+# 261220-1106 - Permissions fixes
 #
 
 $api_script = 'movelist';
@@ -250,6 +251,45 @@ else
 	$populate_sp_old_list = preg_replace('/[^-_0-9\p{L}]/u', '', $populate_sp_old_list);
 	$populate_comm_old_date = preg_replace('/[^-_0-9\p{L}]/u', '', $populate_comm_old_date);
 	}
+
+##### BEGIN user auth check #####
+$auth=0;
+$auth_message = user_authorization($user,$pass,'',0,0,0,0,'dispo_move_list');
+if ($auth_message == 'GOOD')
+	{$auth=1;}
+else
+	{
+	echo _QXZ("Invalid Username/Password:")." |$user|$pass|$auth|\n";
+	exit;
+	}
+
+$stmt="SELECT count(*) from vicidial_live_agents where user='$user';";
+if ($DB) {echo "|$stmt|\n";}
+$rslt=mysql_to_mysqli($stmt, $link);
+$row=mysqli_fetch_row($rslt);
+$authlive=$row[0];
+
+$twelve_hours_ago = date("Y-m-d H:i:s", mktime(date("H")-12,date("i"),date("s"),date("m"),date("d"),date("Y")));
+$stmt="SELECT count(*) from vicidial_agent_log where user='$user' and lead_id='$lead_id' and event_time > \"$twelve_hours_ago\";";
+if ($DB) {echo "|$stmt|\n";}
+$rslt=mysql_to_mysqli($stmt, $link);
+$row=mysqli_fetch_row($rslt);
+$recent_lead=$row[0];
+if ($recent_lead < 1)
+	{
+	echo _QXZ("Recent Call Not Found:")." 2|$user|$lead_id|$recent_lead|\n";
+	exit;
+	}
+
+if ( (strlen($user)<2) or (strlen($pass)<2) or ($auth==0) or ($authlive==0))
+	{
+	echo _QXZ("Invalid Username/Password:")." |$user|$pass|$auth|$authlive|$auth_message|\n";
+	exit;
+	}
+##### END user auth check #####
+
+
+
 
 
 if ($lead_age > 0)

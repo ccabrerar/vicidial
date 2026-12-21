@@ -29,6 +29,7 @@
 # CHANGES
 # 230511-1100 - First Build
 # 260302-1211 - Code updates for PHP8 compatibility
+# 261220-1130 - Permissions fixes
 #
 
 $api_script = 'DQdispo';
@@ -235,12 +236,50 @@ else
 	$auth_message = user_authorization($user,$pass,'',0,0,0,0,'dispo_move_list');
 	if ($auth_message == 'GOOD')
 		{$auth=1;}
+	else
+		{
+		echo _QXZ("Invalid Username/Password:")." |$user|$pass|$auth|\n";
+		exit;
+		}
+
+	$rights_stmt = "SELECT user_group from vicidial_users where user='$user';";
+	if ($DB) {echo "|$stmt|\n";}
+	$rights_rslt=mysql_to_mysqli($rights_stmt, $link);
+	$rights_row=mysqli_fetch_row($rights_rslt);
+	$LOGuser_group =		$rights_row[4];
+
+	$stmt="SELECT allowed_campaigns,admin_viewable_groups from vicidial_user_groups where user_group='$LOGuser_group';";
+	if ($DB) {echo "|$stmt|\n";}
+	$rslt=mysql_to_mysqli($stmt, $link);
+	$row=mysqli_fetch_row($rslt);
+	$LOGallowed_campaigns =			$row[0];
+	$LOGadmin_viewable_groups =		$row[1];
+
+	$LOGallowed_campaignsSQL='';
+	if ( (!preg_match('/\-ALL/i', $LOGallowed_campaigns)) )
+		{
+		$rawLOGallowed_campaignsSQL = preg_replace("/ -/",'',$LOGallowed_campaigns);
+		$rawLOGallowed_campaignsSQL = preg_replace("/ /","','",$rawLOGallowed_campaignsSQL);
+		$LOGallowed_campaignsSQL = "and campaign_id IN('$rawLOGallowed_campaignsSQL')";
+		}
 
 	$stmt="SELECT count(*) from vicidial_live_agents where user='$user';";
 	if ($DB) {echo "|$stmt|\n";}
 	$rslt=mysql_to_mysqli($stmt, $link);
 	$row=mysqli_fetch_row($rslt);
 	$authlive=$row[0];
+
+	$twelve_hours_ago = date("Y-m-d H:i:s", mktime(date("H")-12,date("i"),date("s"),date("m"),date("d"),date("Y")));
+	$stmt="SELECT count(*) from vicidial_agent_log where user='$user' and lead_id='$lead_id' and event_time > \"$twelve_hours_ago\";";
+	if ($DB) {echo "|$stmt|\n";}
+	$rslt=mysql_to_mysqli($stmt, $link);
+	$row=mysqli_fetch_row($rslt);
+	$recent_lead=$row[0];
+	if ($recent_lead < 1)
+		{
+		echo _QXZ("Recent Call Not Found:")." 2|$user|$lead_id|$recent_lead|\n";
+		exit;
+		}
 	}
 
 if ( (strlen($user)<2) or (strlen($pass)<2) or ($auth==0) or ($authlive==0))
@@ -341,7 +380,7 @@ if (strlen($lead_id) > 0)
 			if ($demographic_quotas_rerank == 'NO')
 				{$demographic_quotas_rerank == 'NOW';}
 			# update campaign to force refresh of DQ leads if one of the goals reached
-			$stmt="UPDATE vicidial_campaigns SET demographic_quotas_rerank='$demographic_quotas_rerank' where campaign_id='$campaign_id' limit 1;";
+			$stmt="UPDATE vicidial_campaigns SET demographic_quotas_rerank='$demographic_quotas_rerank' where campaign_id='$campaign_id' $LOGallowed_campaignsSQL limit 1;";
 			$rslt=mysql_to_mysqli($stmt, $link);
 			$affected_rows = mysqli_affected_rows($link);
 			if ($DB) {echo "$affected_rows|$stmt|\n";}
