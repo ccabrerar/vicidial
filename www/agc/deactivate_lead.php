@@ -172,10 +172,21 @@ if (preg_match("/$TD$dispo$TD/",$sale_status))
 	$auth_message = user_authorization($user,$pass,'',0,0,0,0,'deactivate_lead');
 	if ($auth_message == 'GOOD')
 		{$auth=1;}
-
 	if( (strlen($user)<2) or (strlen($pass)<2) or ($auth==0))
 		{
 		echo _QXZ("Invalid Username/Password:")." |$user|$pass|$auth_message|\n";
+		exit;
+		}
+
+	$twelve_hours_ago = date("Y-m-d H:i:s", mktime(date("H")-12,date("i"),date("s"),date("m"),date("d"),date("Y")));
+	$stmt="SELECT count(*) from vicidial_agent_log where user='$user' and lead_id='$lead_id' and event_time > \"$twelve_hours_ago\";";
+	if ($DB) {echo "|$stmt|\n";}
+	$rslt=mysql_to_mysqli($stmt, $link);
+	$row=mysqli_fetch_row($rslt);
+	$recent_lead=$row[0];
+	if ($recent_lead < 1)
+		{
+		echo _QXZ("Recent Call Not Found:")." 2|$user|$lead_id|$recent_lead|\n";
 		exit;
 		}
 

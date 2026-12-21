@@ -54,6 +54,7 @@
 # 230518-1035 - Added in-group and campaign custom fields 1-5, for script/webform/dispo-call-url use
 # 260302-1214 - Code updates for PHP8 compatibility
 # 261205-0749 - Added custom 6-10 for campaigns and in-groups
+# 261220-1101 - Permissions fixes
 #
 
 $api_script = 'send_email';
@@ -466,6 +467,11 @@ if ($match_found > 0)
 		$auth_message = user_authorization($user,$pass,'',0,0,0,0,'dispo_send_email');
 		if ($auth_message == 'GOOD')
 			{$auth=1;}
+		else
+			{
+			echo _QXZ("Invalid Username/Password:")." |$user|$pass|$auth|\n";
+			exit;
+			}
 
 		if ($stage == 'offline')
 			{$authlive=1;}
@@ -477,6 +483,18 @@ if ($match_found > 0)
 				if ($mel > 0) {mysql_error_logging($NOW_TIME,$link,$mel,$stmt,'60004',$user,$server_ip,$session_name,$one_mysql_log);}
 			$row=mysqli_fetch_row($rslt);
 			$authlive=$row[0];
+
+			$twelve_hours_ago = date("Y-m-d H:i:s", mktime(date("H")-12,date("i"),date("s"),date("m"),date("d"),date("Y")));
+			$stmt="SELECT count(*) from vicidial_agent_log where user='$user' and lead_id='$lead_id' and event_time > \"$twelve_hours_ago\";";
+			if ($DB) {echo "|$stmt|\n";}
+			$rslt=mysql_to_mysqli($stmt, $link);
+			$row=mysqli_fetch_row($rslt);
+			$recent_lead=$row[0];
+			if ($recent_lead < 1)
+				{
+				echo _QXZ("Recent Call Not Found:")." 2|$user|$lead_id|$recent_lead|\n";
+				exit;
+				}
 			}
 		}
 	if (!isset($authlive)) {$authlive=0;}

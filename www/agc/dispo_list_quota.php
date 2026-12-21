@@ -25,6 +25,7 @@
 # 210813-1340 - First Build
 # 220219-2311 - Added allow_web_debug system setting
 # 260302-1219 - Code updates for PHP8 compatibility
+# 261220-1108 - Permissions fixes
 #
 
 $api_script = 'dispo_list_quota';
@@ -207,12 +208,29 @@ if ($match_found > 0)
 		$auth_message = user_authorization($user,$pass,'',0,0,0,0,$api_script);
 		if ($auth_message == 'GOOD')
 			{$auth=1;}
+		else
+			{
+			echo _QXZ("Invalid Username/Password:")." |$user|$pass|$auth|\n";
+			exit;
+			}
 
 		$stmt="SELECT count(*) from vicidial_live_agents where user='$user';";
 		if ($DB) {echo "|$stmt|\n";}
 		$rslt=mysql_to_mysqli($stmt, $link);
 		$row=mysqli_fetch_row($rslt);
 		$authlive=$row[0];
+
+		$twelve_hours_ago = date("Y-m-d H:i:s", mktime(date("H")-12,date("i"),date("s"),date("m"),date("d"),date("Y")));
+		$stmt="SELECT count(*) from vicidial_agent_log where user='$user' and lead_id='$lead_id' and event_time > \"$twelve_hours_ago\";";
+		if ($DB) {echo "|$stmt|\n";}
+		$rslt=mysql_to_mysqli($stmt, $link);
+		$row=mysqli_fetch_row($rslt);
+		$recent_lead=$row[0];
+		if ($recent_lead < 1)
+			{
+			echo _QXZ("Recent Call Not Found:")." 2|$user|$lead_id|$recent_lead|\n";
+			exit;
+			}
 		}
 
 	if ( (strlen($user)<2) or (strlen($pass)<2) or ($auth==0) or ($authlive==0))
