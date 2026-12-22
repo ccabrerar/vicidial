@@ -3,7 +3,7 @@
 #
 # Send calls with custom callerID numbers from web form
 # 
-# Copyright (C) 2023  Matt Florell <vicidial@gmail.com>    LICENSE: GPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: GPLv2
 #
 # CHANGES
 #
@@ -19,6 +19,7 @@
 # 220223-0820 - Added allow_web_debug system setting
 # 220312-0942 - Added vicidial_dial_cid_log logging
 # 230418-1511 - Added vicidial_user_dial_log logging, and rate limiting
+# 261221-2304 - Permissions fixes
 #
 
 $sendCID_limit=6;
@@ -122,6 +123,26 @@ if ($auth < 1)
 	Header("WWW-Authenticate: Basic realm=\"CONTACT-CENTER-ADMIN\"");
 	Header("HTTP/1.0 401 Unauthorized");
 	echo "$VDdisplayMESSAGE: |$PHP_AUTH_USER|$PHP_AUTH_PW|$auth_message|\n";
+	exit;
+	}
+
+$stmt="SELECT full_name,user_group,user_level,modify_carriers from vicidial_users where user='$PHP_AUTH_USER';";
+$rslt=mysql_to_mysqli($stmt, $link);
+$row=mysqli_fetch_row($rslt);
+$LOGfullname =				$row[0];
+$LOGuser_group =			$row[1];
+$user_level =				$row[2];
+$LOGmodify_carriers =		$row[3];
+if ($user_level < 9)
+	{
+	Header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("You must have a user level of 9 to use this utility").": |$PHP_AUTH_USER|$user_level|\n";
+	exit;
+	}
+if ($LOGmodify_carriers < 1)
+	{
+	Header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("You do not have permissions to modify carriers").": |$PHP_AUTH_USER|\n";
 	exit;
 	}
 

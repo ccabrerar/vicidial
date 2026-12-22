@@ -13,6 +13,7 @@
 # 220124-2127 - Changed to allow user_level 7 users with the proper permissions to use this page
 # 220223-2155 - Added allow_web_debug system setting
 # 221202-1642 - Change in CIDname prefix to differentiate from other processes
+# 261221-2328 - Permissions fixes
 #
 
 $startMS = microtime();
@@ -101,29 +102,44 @@ if ($auth_message == 'GOOD')
 
 if ($auth > 0)
 	{
-	$stmt="SELECT count(*) from vicidial_users where user='$PHP_AUTH_USER' and user_level >= 7 and view_reports='1';";
-	if ($DB) {echo "|$stmt|\n";}
+	$stmt="SELECT modify_users,user_group,user_level from vicidial_users where user='$PHP_AUTH_USER';";
 	$rslt=mysql_to_mysqli($stmt, $link);
 	$row=mysqli_fetch_row($rslt);
-	$admin_auth=$row[0];
+	$LOGmodify_users =	$row[0];
+	$LOGuser_group =	$row[1];
+	$LOGuser_level =	$row[2];
 
-	$stmt="SELECT count(*) from vicidial_users where user='$PHP_AUTH_USER' and user_level >= 7 and modify_users='1';";
-	if ($DB) {echo "|$stmt|\n";}
-	$rslt=mysql_to_mysqli($stmt, $link);
-	$row=mysqli_fetch_row($rslt);
-	$reports_auth=$row[0];
-
-	if ($reports_auth < 1)
+	if ( ($LOGmodify_users < 1) or ($LOGuser_level < 8) )
 		{
-		$VDdisplayMESSAGE = _QXZ("You are not allowed to logout agents");
 		Header ("Content-type: text/html; charset=utf-8");
-		echo "$VDdisplayMESSAGE: |$PHP_AUTH_USER|$auth_message|\n";
+		echo _QXZ("You do not have permissions to modify users")."\n";
 		exit;
 		}
-	if ( ($reports_auth > 0) and ($admin_auth < 1) )
+
+	$stmt="SELECT allowed_campaigns,admin_viewable_groups,reports_header_override,admin_home_url from vicidial_user_groups where user_group='$LOGuser_group';";
+	if ($DB) {echo "|$stmt|\n";}
+	$rslt=mysql_to_mysqli($stmt, $link);
+	$row=mysqli_fetch_row($rslt);
+	$LOGallowed_campaigns =			$row[0];
+	$LOGadmin_viewable_groups =		$row[1];
+	$LOGreports_header_override	=	$row[2];
+	$LOGadmin_home_url =			$row[3];
+	if (strlen($LOGadmin_home_url) > 5) {$SSadmin_home_url = $LOGadmin_home_url;}
+
+	$LOGallowed_campaignsSQL='';
+	if ( (!preg_match('/\-ALL/i', $LOGallowed_campaigns)) )
 		{
-		$ADD=999999;
-		$reports_only_user=1;
+		$rawLOGallowed_campaignsSQL = preg_replace("/ -/",'',$LOGallowed_campaigns);
+		$rawLOGallowed_campaignsSQL = preg_replace("/ /","','",$rawLOGallowed_campaignsSQL);
+		$LOGallowed_campaignsSQL = "and campaign_id IN('$rawLOGallowed_campaignsSQL')";
+		}
+
+	$LOGadmin_viewable_groupsSQL='';
+	if ( (!preg_match('/\-\-ALL\-\-/i',$LOGadmin_viewable_groups)) and (strlen($LOGadmin_viewable_groups) > 3) )
+		{
+		$rawLOGadmin_viewable_groupsSQL = preg_replace("/ -/",'',$LOGadmin_viewable_groups);
+		$rawLOGadmin_viewable_groupsSQL = preg_replace("/ /","','",$rawLOGadmin_viewable_groupsSQL);
+		$LOGadmin_viewable_groupsSQL = "and user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
 		}
 	}
 else
@@ -148,27 +164,6 @@ else
 	echo "$VDdisplayMESSAGE: |$PHP_AUTH_USER|$PHP_AUTH_PW|$auth_message|\n";
 	exit;
 	}
-
-$stmt="SELECT modify_users,user_group,user_level from vicidial_users where user='$PHP_AUTH_USER';";
-$rslt=mysql_to_mysqli($stmt, $link);
-$row=mysqli_fetch_row($rslt);
-$LOGmodify_users =	$row[0];
-$LOGuser_group =	$row[1];
-$LOGuser_level =	$row[2];
-
-if ($LOGmodify_users < 1)
-	{
-	Header ("Content-type: text/html; charset=utf-8");
-	echo _QXZ("You do not have permissions to modify users").": |$PHP_AUTH_USER|\n";
-	exit;
-	}
-
-$stmt="SELECT reports_header_override,admin_home_url from vicidial_user_groups where user_group='$LOGuser_group';";
-$rslt=mysql_to_mysqli($stmt, $link);
-$row=mysqli_fetch_row($rslt);
-$LOGreports_header_override	=	$row[0];
-$LOGadmin_home_url =			$row[1];
-if (strlen($LOGadmin_home_url) > 5) {$SSadmin_home_url = $LOGadmin_home_url;}
 
 
 ##### BEGIN log visit to the vicidial_report_log table #####
@@ -335,7 +330,7 @@ if (strlen($logout_agent) < 1)
 	$list_idSQL='';
 	$owners_to_print=0;
 	if (strlen($list_id) > 1) {$list_idSQL = "and list_id='$list_id'";}
-	$stmt="SELECT user,full_name from vicidial_users where user_level <= $LOGuser_level $user_groupSQL order by user;";
+	$stmt="SELECT user,full_name from vicidial_users where user_level <= $LOGuser_level $user_groupSQL $LOGadmin_viewable_groupsSQL order by user;";
 	$rslt=mysql_to_mysqli($stmt, $link);
 	if ($DB) {echo "$stmt\n";}
 	if ($rslt) {$owners_to_print = mysqli_num_rows($rslt);}
@@ -353,7 +348,7 @@ if (strlen($logout_agent) < 1)
 	while ($i < $owners_to_print)
 		{
 		$users_to_print=0;   $owners_count=0;
-		$stmt="SELECT count(*) from vicidial_live_agents where user='$owners[$i]';";
+		$stmt="SELECT count(*) from vicidial_live_agents where user='$owners[$i]' $LOGallowed_campaignsSQL;";
 		$rslt=mysql_to_mysqli($stmt, $link);
 		if ($DB) {echo "$stmt\n";}
 		if ($rslt) {$users_to_print = mysqli_num_rows($rslt);}
@@ -401,7 +396,7 @@ else
 
 	$now_date_epoch = date('U');
 	$inactive_epoch = ($now_date_epoch - 60);
-	$stmt = "SELECT user,campaign_id,UNIX_TIMESTAMP(last_update_time),status,conf_exten,server_ip from vicidial_live_agents where user='$user';";
+	$stmt = "SELECT user,campaign_id,UNIX_TIMESTAMP(last_update_time),status,conf_exten,server_ip from vicidial_live_agents where user='$user' $LOGallowed_campaignsSQL;";
 	$rslt=mysql_to_mysqli($stmt, $link);
 	if ($DB) {echo "<BR>$stmt\n";}
 	$vla_ct = mysqli_num_rows($rslt);
@@ -492,7 +487,7 @@ else
 				}
 			}
 
-		$stmt="DELETE from vicidial_live_agents where user='$user';";
+		$stmt="DELETE from vicidial_live_agents where user='$user' $LOGallowed_campaignsSQL;";
 		if ($DB) {echo "<BR>$stmt\n";}
 		$rslt=mysql_to_mysqli($stmt, $link);
 
