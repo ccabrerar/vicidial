@@ -1,7 +1,7 @@
 <?php
 # user_status.php
 # 
-# Copyright (C) 2022  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # CHANGES
 #
@@ -43,6 +43,7 @@
 # 170912-1704 - Removed non-functional change-campaign feature
 # 220221-0953 - Added allow_web_debug system setting
 # 221202-1644 - Change in CIDname prefix to differentiate from other processes
+# 261221-2320 - Permissions fixes
 #
 
 $startMS = microtime();
@@ -240,14 +241,46 @@ else
 	exit;
 	}
 
-
-$stmt="SELECT user_level from vicidial_users where user='$PHP_AUTH_USER';";
+$stmt="SELECT user_level,modify_users,user_group from vicidial_users where user='$PHP_AUTH_USER';";
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
-$LOGuser_level				=$row[0];
+$LOGuser_level = 	$row[0];
+$LOGmodify_users =	$row[1];
+$LOGuser_group =	$row[2];
 
 if (($LOGuser_level < 9) and ($SSlevel_8_disable_add > 0))
 	{$add_copy_disabled++;}
+
+if ( ($LOGmodify_users < 1) or ($LOGuser_level < 8) )
+	{
+	Header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("You do not have permissions to modify users")."\n";
+	exit;
+	}
+
+$stmt="SELECT allowed_campaigns,admin_viewable_groups from vicidial_user_groups where user_group='$LOGuser_group';";
+if ($DB) {echo "|$stmt|\n";}
+$rslt=mysql_to_mysqli($stmt, $link);
+$row=mysqli_fetch_row($rslt);
+$LOGallowed_campaigns =			$row[0];
+$LOGadmin_viewable_groups =		$row[1];
+
+if (strlen($LOGadmin_home_url) > 5) {$SSadmin_home_url = $LOGadmin_home_url;}
+$LOGallowed_campaignsSQL='';
+if ( (!preg_match('/\-ALL/i', $LOGallowed_campaigns)) )
+	{
+	$rawLOGallowed_campaignsSQL = preg_replace("/ -/",'',$LOGallowed_campaigns);
+	$rawLOGallowed_campaignsSQL = preg_replace("/ /","','",$rawLOGallowed_campaignsSQL);
+	$LOGallowed_campaignsSQL = "and campaign_id IN('$rawLOGallowed_campaignsSQL')";
+	}
+
+$LOGadmin_viewable_groupsSQL='';
+if ( (!preg_match('/\-\-ALL\-\-/i',$LOGadmin_viewable_groups)) and (strlen($LOGadmin_viewable_groups) > 3) )
+	{
+	$rawLOGadmin_viewable_groupsSQL = preg_replace("/ -/",'',$LOGadmin_viewable_groups);
+	$rawLOGadmin_viewable_groupsSQL = preg_replace("/ /","','",$rawLOGadmin_viewable_groupsSQL);
+	$LOGadmin_viewable_groupsSQL = "and user_group IN('---ALL---','$rawLOGadmin_viewable_groupsSQL')";
+	}
 
 
 ##### BEGIN log visit to the vicidial_report_log table #####
@@ -303,13 +336,13 @@ $LOGfullname =				$row[0];
 $change_agent_campaign =	$row[1];
 $modify_timeclock_log =		$row[2];
 
-$stmt="SELECT full_name,user_group from vicidial_users where user='" . mysqli_real_escape_string($link, $user) . "';";
+$stmt="SELECT full_name,user_group from vicidial_users where user='" . mysqli_real_escape_string($link, $user) . "' $LOGadmin_viewable_groupsSQL;";
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
 $full_name = $row[0];
 $user_group = $row[1];
 
-$stmt="SELECT live_agent_id,user,server_ip,conf_exten,extension,status,lead_id,campaign_id,uniqueid,callerid,channel,random_id,last_call_time,last_update_time,last_call_finish,closer_campaigns,call_server_ip,user_level,comments,campaign_weight,calls_today,external_hangup,external_status,external_pause,external_dial,agent_log_id,last_state_change,agent_territories,outbound_autodial,manager_ingroup_set,external_igb_set_user from vicidial_live_agents where user='" . mysqli_real_escape_string($link, $user) . "';";
+$stmt="SELECT live_agent_id,user,server_ip,conf_exten,extension,status,lead_id,campaign_id,uniqueid,callerid,channel,random_id,last_call_time,last_update_time,last_call_finish,closer_campaigns,call_server_ip,user_level,comments,campaign_weight,calls_today,external_hangup,external_status,external_pause,external_dial,agent_log_id,last_state_change,agent_territories,outbound_autodial,manager_ingroup_set,external_igb_set_user from vicidial_live_agents where user='" . mysqli_real_escape_string($link, $user) . "' $LOGallowed_campaignsSQL;";
 $rslt=mysql_to_mysqli($stmt, $link);
 if ($DB) {echo "$stmt\n";}
 $agents_to_print = mysqli_num_rows($rslt);
@@ -451,7 +484,7 @@ echo "<TR BGCOLOR=\"#$SSstd_row2_background\"><TD ALIGN=LEFT COLSPAN=2><FONT FAC
 ##### EMERGENCY CAMPAIGN CHANGE FOR AN AGENT #####
 if ($stage == "live_campaign_change")
 	{
-	$stmt="UPDATE vicidial_live_agents set campaign_id='" . mysqli_real_escape_string($link, $group) . "' where user='" . mysqli_real_escape_string($link, $user) . "';";
+	$stmt="UPDATE vicidial_live_agents set campaign_id='" . mysqli_real_escape_string($link, $group) . "' where user='" . mysqli_real_escape_string($link, $user) . "' $LOGallowed_campaignsSQL;";
 	$rslt=mysql_to_mysqli($stmt, $link);
 
 	echo _QXZ("Agent")." $user - $full_name "._QXZ("changed to")." $group "._QXZ("campaign")."<BR>\n";
@@ -464,7 +497,7 @@ if ($stage == "log_agent_out")
 	{
 	$now_date_epoch = date('U');
 	$inactive_epoch = ($now_date_epoch - 60);
-	$stmt = "SELECT user,campaign_id,UNIX_TIMESTAMP(last_update_time),status,conf_exten,server_ip from vicidial_live_agents where user='" . mysqli_real_escape_string($link, $user) . "';";
+	$stmt = "SELECT user,campaign_id,UNIX_TIMESTAMP(last_update_time),status,conf_exten,server_ip from vicidial_live_agents where user='" . mysqli_real_escape_string($link, $user) . "' $LOGallowed_campaignsSQL;";
 	$rslt=mysql_to_mysqli($stmt, $link);
 	if ($DB) {echo "<BR>$stmt\n";}
 	$vla_ct = mysqli_num_rows($rslt);
@@ -555,13 +588,13 @@ if ($stage == "log_agent_out")
 				}
 			}
 
-		$stmt="DELETE from vicidial_live_agents where user='" . mysqli_real_escape_string($link, $user) . "';";
+		$stmt="DELETE from vicidial_live_agents where user='" . mysqli_real_escape_string($link, $user) . "' $LOGallowed_campaignsSQL;";
 		if ($DB) {echo "<BR>$stmt\n";}
 		$rslt=mysql_to_mysqli($stmt, $link);
 
 		if (strlen($VAL_user_group) < 1)
 			{
-			$stmt = "SELECT user_group FROM vicidial_users where user='$VLA_user';";
+			$stmt = "SELECT user_group FROM vicidial_users where user='$VLA_user' $LOGadmin_viewable_groupsSQL;";
 			$rslt=mysql_to_mysqli($stmt, $link);
 			if ($DB) {echo "<BR>$stmt\n";}
 			$val_ct = mysqli_num_rows($rslt);
