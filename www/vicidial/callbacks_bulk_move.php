@@ -207,7 +207,7 @@ else
 	}
 if ($user_level < 9)
 	{
-        Header ("Content-type: text/html; charset=utf-8");
+	Header ("Content-type: text/html; charset=utf-8");
 	echo _QXZ("You must have a user level of 9 to move callbacks in bulk").": |$PHP_AUTH_USER|$user_level|\n";
 	exit;
 	}
@@ -230,9 +230,9 @@ $LOGadmin_viewable_call_times =	$row[3];
 
 if (!preg_match('/\-ALL/i', $LOGallowed_campaigns))
 	{
-        Header ("Content-type: text/html; charset=utf-8");
-        echo _QXZ("Your user group must grant you access to all campaigns to move callbacks in bulk").": |$PHP_AUTH_USER|\n";
-        exit;
+	Header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("Your user group must grant you access to all campaigns to move callbacks in bulk").": |$PHP_AUTH_USER|\n";
+	exit;
 	}
 
 $LOGallowed_campaignsSQL='';
