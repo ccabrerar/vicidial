@@ -1,7 +1,7 @@
 <?php
 # admin_languages.php
 # 
-# Copyright (C) 2022  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # this screen manages the optional language tables in ViciDial
 #
@@ -20,10 +20,11 @@
 # 180502-2215 - Added new help display
 # 200828-1628 - Fix for early permissions message, Issue #1227
 # 220222-0949 - Added allow_web_debug system setting
+# 261221-2236 - Permissions fixes
 #
 
-$admin_version = '2.14-13';
-$build = '220222-0949';
+$admin_version = '2.14-14';
+$build = '261221-2236';
 
 require("dbconnect_mysqli.php");
 require("functions.php");
@@ -117,8 +118,16 @@ if ($SSallow_web_debug < 1) {$DB=0;}
 ##### END SETTINGS LOOKUP #####
 ###########################################
 
-if (strlen($DB) < 1)
-	{$DB=0;}
+if (strlen($DB) < 1) {$DB=0;}
+
+if ($SSenable_languages < 1) 
+	{
+	Header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("Languages are disabled on the system.")."\n";
+	exit;
+	}
+
+
 $modify_refresh_set=0;
 $import_with_missing_periods=1;
 $gif='.gif';
@@ -236,6 +245,13 @@ $LOGuser_level =			$row[2];
 $LOGuser_group =			$row[3];
 $qc_auth =					$row[4];
 $modify_languages =			$row[5];
+
+if ( ($modify_languages < 1) or ($LOGuser_level < 8) )
+	{
+	Header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("You are not authorized to view this section")."\n";
+	exit;
+	}
 
 $stmt="SELECT allowed_campaigns,allowed_reports,admin_viewable_groups,admin_viewable_call_times from vicidial_user_groups where user_group='$LOGuser_group';";
 if ($DB) {echo "$stmt\n";}
@@ -766,12 +782,6 @@ while ($UUgroups_to_print > $o)
 
 
 require("admin_header.php");
-
-if ( ($modify_languages < 1) or ($LOGuser_level < 8) )
-	{
-	echo _QXZ("You are not authorized to view this section")."\n";
-	exit;
-	}
 
 
 ######################
