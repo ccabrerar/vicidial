@@ -28,6 +28,7 @@
 # 220219-2336 - Added allow_web_debug system setting
 # 220518-2212 - Small fix for encrypted auth
 # 260302-1425 - Code updates for PHP8 compatibility
+# 261221-2256 - Permissions fixes
 #
 
 $php_script = 'chat_db_query.php';
@@ -156,6 +157,14 @@ $DB=preg_replace("/[^0-9]/","",$DB);
 ##### END SETTINGS LOOKUP #####
 ###########################################
 
+if ($SSallow_chats < 1)
+	{
+	header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("Error, chat disabled on this system");
+	exit;
+	}
+
+
 $server_ip = preg_replace("/\'|\"|\\\\|;/","",$server_ip);
 $agent_manager = preg_replace("/\||`|&|\'|\"|\\\\|;| /","",$agent_manager);
 $agent_user = preg_replace("/\||`|&|\'|\"|\\\\|;| /","",$agent_user);
@@ -175,11 +184,13 @@ $manager_chat_subid = preg_replace("/\||`|&|\'|\"|\\\\|;| /","",$manager_chat_su
 # $action=preg_replace("/[^-_0-9a-zA-Z]/","",$action);
 # $keepalive=preg_replace("/[^-_0-9a-zA-Z]/","",$keepalive);
 $chat_message = preg_replace("/\"|\\\\|;/","",$chat_message);
+$chat_message = strip_tags($chat_message);
 # $current_message_count=preg_replace("/[^-_0-9a-zA-Z]/","",$current_message_count);
 # $agent_override = preg_replace('/[^-_0-9\p{L}]/u',"",$agent_override);
 # $hangup_override = preg_replace('/[^-_0-9\p{L}]/u',"",$hangup_override);
 # $ChatReloadIDNumber=preg_replace("/[^-_0-9a-zA-Z]/","",$ChatReloadIDNumber);
 $manager_message = preg_replace("/\"|\\\\|;/","",$manager_message);
+$manager_message = strip_tags($manager_message);
 
 if ($non_latin < 1)
 	{
@@ -227,13 +238,6 @@ if (mysqli_num_rows($user_rslt)>0)
 	$user_level =			$user_row[1];
 	$VUselected_language =	$user_row[2];
 	}
-if ($SSallow_chats < 1)
-	{
-	header ("Content-type: text/html; charset=utf-8");
-	echo _QXZ("Error, chat disabled on this system");
-	exit;
-	}
-
 
 ###### AGENT/MANAGER CHAT FUNCTIONS #######
 if ($action=="CreateAgentToAgentChat" && $agent_manager && $agent_user && $manager_message) {
@@ -788,44 +792,48 @@ if ($action=="SendMgrChatMessage" && $manager_chat_id && $manager_chat_subid) {
 	$participants_array=explode("|", $participants);
 	$internal_chat_type=$mgr_row[2];
 
-	# Removed as of 11/16/16 for agent-to-agent chat interface.  Not sure of effect.
-	# if ($agent_override && $agent_override!="0") {$user=$agent_override;} // Added for agent-to-agent chatting so the manager ID and user ID don't get mixed up
+	if(!in_array($user, $participants_array)) {
+		echo _QXZ("You are not a participant in this chat.");
+	} else {
+		# Removed as of 11/16/16 for agent-to-agent chat interface.  Not sure of effect.
+		# if ($agent_override && $agent_override!="0") {$user=$agent_override;} // Added for agent-to-agent chatting so the manager ID and user ID don't get mixed up
 	
-	if ($manager) {
-		$message_id=date("U").".".rand(10000000,99999999);
-		$message_date=date("Y-m-d H:i:s");
-		$message_posted_by=$user;
+		if ($manager) {
+			$message_id=date("U").".".rand(10000000,99999999);
+			$message_date=date("Y-m-d H:i:s");
+			$message_posted_by=$user;
 
-		if ($internal_chat_type=="AGENT") {
-			# post message to each user, use $error_msg variable to ensure every insert command worked.
-			$error_msg="";
-#			while (list($key, $val) = each($participants_array)) {
-			foreach($participants_array as $key => $val) {
-				$participant=$val;
+			if ($internal_chat_type=="AGENT") {
+				# post message to each user, use $error_msg variable to ensure every insert command worked.
+				$error_msg="";
+	#			while (list($key, $val) = each($participants_array)) {
+				foreach($participants_array as $key => $val) {
+					$participant=$val;
 
-				$ins_chat_stmt="insert into vicidial_manager_chat_log(manager_chat_id, manager_chat_subid, manager, user, message, message_id, message_date, message_posted_by) VALUES('$manager_chat_id', '$manager_chat_subid', '$manager', '$participant', '".mysqli_real_escape_string($link, $chat_message)."', '$message_id', '$message_date', '$user')";
+					$ins_chat_stmt="insert into vicidial_manager_chat_log(manager_chat_id, manager_chat_subid, manager, user, message, message_id, message_date, message_posted_by) VALUES('$manager_chat_id', '$manager_chat_subid', '$manager', '$participant', '".mysqli_real_escape_string($link, $chat_message)."', '$message_id', '$message_date', '$user')";
+					$ins_chat_rslt=mysql_to_mysqli($ins_chat_stmt, $link);
+					if (mysqli_insert_id($link)>0) {
+						$reload_chat_span=1;
+					} else {
+						$error_msg="Error sending message.";
+					}
+				}
+				if ($error_msg && $error_msg!="") {
+					echo _QXZ("$error_msg");
+				}
+			} else {
+				# Only post one message to the proper sub id - both agent and manager see these.
+				$ins_chat_stmt="insert into vicidial_manager_chat_log(manager_chat_id, manager_chat_subid, manager, user, message, message_id, message_date, message_posted_by) VALUES('$manager_chat_id', '$manager_chat_subid', '$manager', '$user', '".mysqli_real_escape_string($link, $chat_message)."', '$message_id', '$message_date', '$message_posted_by')";
 				$ins_chat_rslt=mysql_to_mysqli($ins_chat_stmt, $link);
 				if (mysqli_insert_id($link)>0) {
 					$reload_chat_span=1;
 				} else {
-					$error_msg="Error sending message.";
+					echo _QXZ("Error sending message.");
 				}
 			}
-			if ($error_msg && $error_msg!="") {
-				echo _QXZ("$error_msg");
-			}
 		} else {
-			# Only post one message to the proper sub id - both agent and manager see these.
-			$ins_chat_stmt="insert into vicidial_manager_chat_log(manager_chat_id, manager_chat_subid, manager, user, message, message_id, message_date, message_posted_by) VALUES('$manager_chat_id', '$manager_chat_subid', '$manager', '$user', '".mysqli_real_escape_string($link, $chat_message)."', '$message_id', '$message_date', '$message_posted_by')";
-			$ins_chat_rslt=mysql_to_mysqli($ins_chat_stmt, $link);
-			if (mysqli_insert_id($link)>0) {
-				$reload_chat_span=1;
-			} else {
-				$error_msg="Error sending message.";
-			}
+			echo _QXZ("Error sending message.");
 		}
-	} else {
-		echo _QXZ("Error sending message.");
 	}
 }
 ######################################
