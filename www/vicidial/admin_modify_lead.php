@@ -126,6 +126,7 @@
 # 261021-1827 - Fix for recording log enabled with play on-screen, also PHP 8.5 fix
 # 261117-2155 - PHP8 variable updates
 # 261121-0854 - Recording link fix
+# 261222-2041 - Permissions fixes
 #
 
 require("dbconnect_mysqli.php");
@@ -600,7 +601,7 @@ if ($modify_leads < 1)
 	exit;
 	}
 
-$stmt="SELECT full_name,modify_leads,admin_hide_lead_data,admin_hide_phone_data,user_group,user_level,ignore_group_on_search from vicidial_users where user='$PHP_AUTH_USER';";
+$stmt="SELECT full_name,modify_leads,admin_hide_lead_data,admin_hide_phone_data,user_group,user_level,ignore_group_on_search,export_gdpr_leads from vicidial_users where user='$PHP_AUTH_USER';";
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
 $LOGfullname =					$row[0];
@@ -610,6 +611,7 @@ $LOGadmin_hide_phone_data =		$row[3];
 $LOGuser_group =				$row[4];
 $LOGuser_level =				$row[5];
 $LOGignore_group_on_search =	$row[6];
+$LOGexport_gdpr_leads =			$row[7];
 
 $LOGallowed_listsSQL='';
 $whereLOGallowed_listsSQL='';
@@ -688,73 +690,93 @@ if ($SSadmin_screen_colors != 'default')
 #############################################
 if ($modify_log_submit>0)
 	{
-	if ( ($LOGmodify_leads == '3') or ($LOGmodify_leads == '4') )
+	$lead_count=1;
+	if (strlen($LOGallowed_listsSQL) > 0)
 		{
-		if (strlen($modify_log_status)>0)
+		if ( (strlen($lead_id) > 0) and ($lead_id != 'NEW') )
 			{
-			if ( (strlen($lead_id)>0) and (strlen($modify_log_table)>3) and (strlen($modify_log_status)>0) and (strlen($modify_old_status)>0) and (strlen($vicidial_id) > 0) and (strlen($log_date) > 10) )
+			$stmt="SELECT count(*) from $vl_table where lead_id='$lead_id' $LOGallowed_listsSQL;";
+			$rslt=mysql_to_mysqli($stmt, $link);
+			$row=mysqli_fetch_row($rslt);
+			$lead_count =	$row[0];
+			if ($DB) {echo "$lead_count|$stmt|\n";}
+			}
+		}
+	if ($lead_count > 0)
+		{
+		if ( ($LOGmodify_leads == '3') or ($LOGmodify_leads == '4') )
+			{
+			if (strlen($modify_log_status)>0)
 				{
-				$stmt='';
-				if ($modify_log_table == 'vicidial_log')
+				if ( (strlen($lead_id)>0) and (strlen($modify_log_table)>3) and (strlen($modify_log_status)>0) and (strlen($modify_old_status)>0) and (strlen($vicidial_id) > 0) and (strlen($log_date) > 10) )
 					{
-					$stmt="UPDATE vicidial_log set status='$modify_log_status' where lead_id='$lead_id' and uniqueid='$vicidial_id' and call_date='$log_date';";
-					}
-				if ($modify_log_table == 'vicidial_log_archive')
-					{
-					$stmt="UPDATE vicidial_log_archive set status='$modify_log_status' where lead_id='$lead_id' and uniqueid='$vicidial_id' and call_date='$log_date';";
-					}
-				if ($modify_log_table == 'vicidial_closer_log')
-					{
-					$stmt="UPDATE vicidial_closer_log set status='$modify_log_status' where lead_id='$lead_id' and closecallid='$vicidial_id' and call_date='$log_date';";
-					}
-				if ($modify_log_table == 'vicidial_closer_log_archive')
-					{
-					$stmt="UPDATE vicidial_closer_log_archive set status='$modify_log_status' where lead_id='$lead_id' and closecallid='$vicidial_id' and call_date='$log_date';";
-					}
-				if ($modify_log_table == 'vicidial_agent_log')
-					{
-					$stmt="UPDATE vicidial_agent_log set status='$modify_log_status' where lead_id='$lead_id' and agent_log_id='$vicidial_id' and event_time='$log_date';";
-					}
-				if ($modify_log_table == 'vicidial_agent_log_archive')
-					{
-					$stmt="UPDATE vicidial_agent_log_archive set status='$modify_log_status' where lead_id='$lead_id' and agent_log_id='$vicidial_id' and event_time='$log_date';";
-					}
+					$stmt='';
+					if ($modify_log_table == 'vicidial_log')
+						{
+						$stmt="UPDATE vicidial_log set status='$modify_log_status' where lead_id='$lead_id' and uniqueid='$vicidial_id' and call_date='$log_date';";
+						}
+					if ($modify_log_table == 'vicidial_log_archive')
+						{
+						$stmt="UPDATE vicidial_log_archive set status='$modify_log_status' where lead_id='$lead_id' and uniqueid='$vicidial_id' and call_date='$log_date';";
+						}
+					if ($modify_log_table == 'vicidial_closer_log')
+						{
+						$stmt="UPDATE vicidial_closer_log set status='$modify_log_status' where lead_id='$lead_id' and closecallid='$vicidial_id' and call_date='$log_date';";
+						}
+					if ($modify_log_table == 'vicidial_closer_log_archive')
+						{
+						$stmt="UPDATE vicidial_closer_log_archive set status='$modify_log_status' where lead_id='$lead_id' and closecallid='$vicidial_id' and call_date='$log_date';";
+						}
+					if ($modify_log_table == 'vicidial_agent_log')
+						{
+						$stmt="UPDATE vicidial_agent_log set status='$modify_log_status' where lead_id='$lead_id' and agent_log_id='$vicidial_id' and event_time='$log_date';";
+						}
+					if ($modify_log_table == 'vicidial_agent_log_archive')
+						{
+						$stmt="UPDATE vicidial_agent_log_archive set status='$modify_log_status' where lead_id='$lead_id' and agent_log_id='$vicidial_id' and event_time='$log_date';";
+						}
 
-				if (strlen($stmt)>20)
-					{
-					if ($DB) {echo "$stmt\n";}
-					$rslt=mysql_to_mysqli($stmt, $link);
-					$affected_rows = mysqli_affected_rows($link);
+					if (strlen($stmt)>20)
+						{
+						if ($DB) {echo "$stmt\n";}
+						$rslt=mysql_to_mysqli($stmt, $link);
+						$affected_rows = mysqli_affected_rows($link);
 
-					$SQL_log = addslashes($stmt);
-					$stmt="INSERT INTO vicidial_admin_log set event_date='$NOW_TIME', user='$PHP_AUTH_USER', ip_address='$ip', event_section='LEADS', event_type='MODIFY', record_id='$lead_id', event_code='MODIFY LEAD LOG STATUS', event_sql=\"$SQL_log\", event_notes='$lead_id|$modify_log_table|$modify_log_status|$modify_old_status|$vicidial_id|$log_date|$affected_rows';";
-					if ($DB) {echo "|$stmt|\n";}
-					$rslt=mysql_to_mysqli($stmt, $link);
+						$SQL_log = addslashes($stmt);
+						$stmt="INSERT INTO vicidial_admin_log set event_date='$NOW_TIME', user='$PHP_AUTH_USER', ip_address='$ip', event_section='LEADS', event_type='MODIFY', record_id='$lead_id', event_code='MODIFY LEAD LOG STATUS', event_sql=\"$SQL_log\", event_notes='$lead_id|$modify_log_table|$modify_log_status|$modify_old_status|$vicidial_id|$log_date|$affected_rows';";
+						if ($DB) {echo "|$stmt|\n";}
+						$rslt=mysql_to_mysqli($stmt, $link);
 
-					echo "SUCCESS: "._QXZ("Log Status Modified").": $modify_log_status \n";
-					exit;
+						echo "SUCCESS: "._QXZ("Log Status Modified").": $modify_log_status \n";
+						exit;
+						}
+					else
+						{
+						echo "ERROR: "._QXZ("Modification could not be completed").": $stmt|$lead_id|$modify_log_table|$modify_log_status|$modify_old_status|$vicidial_id|$log_date \n";
+						exit;
+						}
 					}
 				else
 					{
-					echo "ERROR: "._QXZ("Modification could not be completed").": $stmt|$lead_id|$modify_log_table|$modify_log_status|$modify_old_status|$vicidial_id|$log_date \n";
+					echo "ERROR: "._QXZ("Missing required fields").": $lead_id|$modify_log_table|$modify_log_status|$modify_old_status|$vicidial_id|$log_date \n";
 					exit;
 					}
 				}
 			else
 				{
-				echo "ERROR: "._QXZ("Missing required fields").": $lead_id|$modify_log_table|$modify_log_status|$modify_old_status|$vicidial_id|$log_date \n";
+				echo "ERROR: "._QXZ("Log status not changed, new status is blank or the same as the old status").": $modify_log_status \n";
 				exit;
 				}
 			}
 		else
 			{
-			echo "ERROR: "._QXZ("Log status not changed, new status is blank or the same as the old status").": $modify_log_status \n";
+			echo "ERROR: "._QXZ("You do not have permission to modify log statuses").": $LOGmodify_leads \n";
 			exit;
 			}
 		}
 	else
 		{
-		echo "ERROR: "._QXZ("You do not have permission to modify log statuses").": $LOGmodify_leads \n";
+		echo "ERROR: "._QXZ("Lead is not available").": $lead_count \n";
 		exit;
 		}
 	}
@@ -767,269 +789,281 @@ if ($modify_log_submit>0)
 ################################
 ##### BEGIN GDPR functions #####
 ################################
-$gdpr_display=0;
-if ($enable_gdpr_download_deletion>0) 
+if ($enable_gdpr_download_deletion > 0) 
 	{
-	$stmt="SELECT export_gdpr_leads from vicidial_users where user='$PHP_AUTH_USER' and export_gdpr_leads >= 1;";
-	$rslt=mysql_to_mysqli($stmt, $link);
-	$row=mysqli_fetch_row($rslt);
-	$gdpr_display=$row[0];
-
-	if ($gdpr_display>=1 && $gdpr_action && $lead_id)
+	$lead_count=1;
+	if (strlen($LOGallowed_listsSQL) > 0)
 		{
-		$table_array=array("vicidial_list", "recording_log", "vicidial_log", "vicidial_xfer_log", "vicidial_closer_log", "vicidial_carrier_log", "vicidial_agent_log");
-		$date_field_array=array("entry_date", "start_time", "call_date", "call_date", "call_date", "call_date", "event_time");
-		$purge_field_array=array(
-			"vicidial_list" => array("phone_code", "phone_number", "title", "first_name", "middle_initial", "last_name", "address1", "address2", "address3", "city", "state", "province", "postal_code", "country_code", "gender", "date_of_birth", "alt_phone", "email", "security_phrase", "comments"),
-			"vicidial_log" => array(),
-			"vicidial_xfer_log" => array(),
-			"vicidial_closer_log" => array(),
-			"vicidial_carrier_log" => array(),
-			"vicidial_agent_log" => array(),
-			"recording_log" => array("filename", "location")
-		);
-		$table_count=count($table_array);
-
-		$CSV_text="";
-		$HTML_text="";
-		$SQL_log = "";
-
-		if ($gdpr_action=="confirm_purge")
+		if ( (strlen($lead_id) > 0) and ($lead_id != 'NEW') )
 			{
-			$archive_table_name=use_archive_table("vicidial_list");
-			$mysql_stmt="(select list_id from vicidial_list where lead_id='$lead_id')";
-			if ($archive_table_name!="vicidial_list") {$mysql_stmt.=" UNION (select list_id from ".$archive_table_name." where lead_id='$lead_id')";}
-			$mysql_rslt=mysql_to_mysqli($mysql_stmt, $link);
-			if(mysqli_num_rows($mysql_rslt)>0)
+			$stmt="SELECT count(*) from $vl_table where lead_id='$lead_id' $LOGallowed_listsSQL;";
+			$rslt=mysql_to_mysqli($stmt, $link);
+			$row=mysqli_fetch_row($rslt);
+			$lead_count =	$row[0];
+			if ($DB) {echo "$lead_count|$stmt|\n";}
+			}
+		}
+	if ($lead_count > 0)
+		{
+		if ($LOGexport_gdpr_leads>=1 && $gdpr_action && $lead_id)
+			{
+			$table_array=array("vicidial_list", "recording_log", "vicidial_log", "vicidial_xfer_log", "vicidial_closer_log", "vicidial_carrier_log", "vicidial_agent_log");
+			$date_field_array=array("entry_date", "start_time", "call_date", "call_date", "call_date", "call_date", "event_time");
+			$purge_field_array=array(
+				"vicidial_list" => array("phone_code", "phone_number", "title", "first_name", "middle_initial", "last_name", "address1", "address2", "address3", "city", "state", "province", "postal_code", "country_code", "gender", "date_of_birth", "alt_phone", "email", "security_phrase", "comments"),
+				"vicidial_log" => array(),
+				"vicidial_xfer_log" => array(),
+				"vicidial_closer_log" => array(),
+				"vicidial_carrier_log" => array(),
+				"vicidial_agent_log" => array(),
+				"recording_log" => array("filename", "location")
+			);
+			$table_count=count($table_array);
+
+			$CSV_text="";
+			$HTML_text="";
+			$SQL_log = "";
+
+			if ( ($gdpr_action=="confirm_purge") and ($LOGexport_gdpr_leads >= 2) )
 				{
-				$mysql_row=mysqli_fetch_row($mysql_rslt);
-				$list_id=$mysql_row[0];
+				$archive_table_name=use_archive_table("vicidial_list");
+				$mysql_stmt="(select list_id from vicidial_list where lead_id='$lead_id' $LOGallowed_listsSQL)";
+				if ($archive_table_name!="vicidial_list") {$mysql_stmt.=" UNION (select list_id from ".$archive_table_name." where lead_id='$lead_id' $LOGallowed_listsSQL)";}
+				$mysql_rslt=mysql_to_mysqli($mysql_stmt, $link);
+				if(mysqli_num_rows($mysql_rslt)>0)
+					{
+					$mysql_row=mysqli_fetch_row($mysql_rslt);
+					$list_id=$mysql_row[0];
+					}
+
+				for ($t=0; $t<$table_count; $t++) 
+					{
+					$table_name=$table_array[$t];
+					$archive_table_name=use_archive_table($table_name);
+
+					if ($list_id && $table_name=="vicidial_list" && table_exists("custom_$list_id")) 
+						{
+						array_splice($table_array, 1, 0, "custom_$list_id");
+						array_splice($date_field_array, 1, 0, "lead_id");
+						$custom_table_array=array("custom_$list_id" => array());
+						$purge_field_array=array_merge($purge_field_array, $custom_table_array);
+						$table_count++;
+
+						$custom_stmt="SHOW COLUMNS FROM custom_".$list_id."";
+						$custom_rslt=mysql_to_mysqli($custom_stmt, $link);
+						while($custom_row=mysqli_fetch_row($custom_rslt)) 
+							{
+							if ($custom_row[0]!="lead_id")
+								{
+								array_push($purge_field_array["custom_$list_id"], $custom_row[0]);
+								}
+							}
+						}
+
+					if(count($purge_field_array["$table_name"])>0) 
+						{
+						if ($table_name=="recording_log") 
+							{
+							$ins_stmt="insert ignore into recording_log_deletion_queue(recording_id,lead_id, filename, location, date_queued) (select recording_id,lead_id, filename, location, now() from recording_log where lead_id='$lead_id') UNION (select recording_id,lead_id, filename, location, now() from recording_log_archive where lead_id='$lead_id')";
+							$ins_rslt=mysql_to_mysqli($ins_stmt, $link);
+							}
+						
+						$upd_clause=implode("=null, ", $purge_field_array["$table_name"])."=null ";
+						$upd_stmt="update $table_name set $upd_clause where lead_id='$lead_id'";
+						$upd_rslt=mysql_to_mysqli($upd_stmt, $link);
+						$SQL_log.="$upd_stmt|";
+						if ($archive_table_name!=$table_name) 
+							{
+							$upd_stmt="update $archive_table_name set $upd_clause where lead_id='$lead_id'";
+							$upd_rslt=mysql_to_mysqli($upd_stmt, $link);
+							$SQL_log.="$upd_stmt|";
+							}
+						}
+					}
+
+				$SQL_log = addslashes($SQL_log);
+				$stmt="INSERT INTO vicidial_admin_log set event_date='$NOW_TIME', user='$PHP_AUTH_USER', ip_address='$ip', event_section='LEADS', event_type='DELETE', record_id='$lead_id', event_code='GDPR PURGE LEAD DATA', event_sql=\"$SQL_log\", event_notes='';";
+				if ($DB) {echo "|$stmt|\n";}
+				$rslt=mysql_to_mysqli($stmt, $link);
 				}
+
+			$HTML_text.="<BR><BR>";
+			$HTML_text.="<TABLE width=1000 cellspacing=1 cellpadding=5>\n";
+			$HTML_text.="<tr>\n";
+			$HTML_text.="\t<td align='left'><B>"._QXZ("GDPR DATA PURGE PREVIEW")."</B> <I>("._QXZ("greyed fields will be emptied").")</I>:</td>";
+			$HTML_text.="\t<th><a href=\"admin_modify_lead.php?lead_id=$lead_id&gdpr_action=download\">"._QXZ("DOWNLOAD")."</a></th>";
+			$HTML_text.="\t<th><a href=\"admin_modify_lead.php?lead_id=$lead_id&gdpr_action=confirm_purge\">"._QXZ("CONFIRM PURGE")."</a></th>";
+			$HTML_text.="</tr>";
+			$HTML_text.="</table><BR><BR>";
 
 			for ($t=0; $t<$table_count; $t++) 
 				{
 				$table_name=$table_array[$t];
 				$archive_table_name=use_archive_table($table_name);
-
-				if ($list_id && $table_name=="vicidial_list" && table_exists("custom_$list_id")) 
+				$mysql_stmt="(select * from ".$table_name." where lead_id='$lead_id')";
+				if ($archive_table_name!=$table_name) {$mysql_stmt.=" UNION (select * from ".$archive_table_name." where lead_id='$lead_id')";}
+				$list_id=""; $HTML_header=""; $CSV_header=""; $HTML_body=""; $CSV_body="";
+				
+				$mysql_stmt.=" order by ".$date_field_array[$t]." desc";
+				$mysql_rslt=mysql_to_mysqli($mysql_stmt, $link);
+				if ($DB) {echo "|$mysql_stmt|\n";}
+				if (mysqli_num_rows($mysql_rslt)>0)
 					{
-					array_splice($table_array, 1, 0, "custom_$list_id");
-					array_splice($date_field_array, 1, 0, "lead_id");
-					$custom_table_array=array("custom_$list_id" => array());
-					$purge_field_array=array_merge($purge_field_array, $custom_table_array);
-					$table_count++;
+					$CSV_text.="\""._QXZ("TABLE NAME").":\",\"$table_name\"\n";
+					$HTML_text.="<B>"._QXZ("TABLE NAME").": $table_name</B><BR>\n";
+					$HTML_text.="<TABLE width=1000 cellspacing=1 cellpadding=5>\n";
 
-					$custom_stmt="SHOW COLUMNS FROM custom_".$list_id."";
-					$custom_rslt=mysql_to_mysqli($custom_stmt, $link);
-					while($custom_row=mysqli_fetch_row($custom_rslt)) 
+					$j=0;
+					while($row=mysqli_fetch_array($mysql_rslt,MYSQLI_ASSOC)) 
 						{
-						if ($custom_row[0]!="lead_id")
+						if ($j%2==0) 
 							{
-							array_push($purge_field_array["custom_$list_id"], $custom_row[0]);
-							}
-						}
-					}
-
-				if(count($purge_field_array["$table_name"])>0) 
-					{
-					if ($table_name=="recording_log") 
-						{
-						$ins_stmt="insert ignore into recording_log_deletion_queue(recording_id,lead_id, filename, location, date_queued) (select recording_id,lead_id, filename, location, now() from recording_log where lead_id='$lead_id') UNION (select recording_id,lead_id, filename, location, now() from recording_log_archive where lead_id='$lead_id')";
-						$ins_rslt=mysql_to_mysqli($ins_stmt, $link);
-						}
-					
-					$upd_clause=implode("=null, ", $purge_field_array["$table_name"])."=null ";
-					$upd_stmt="update $table_name set $upd_clause where lead_id='$lead_id'";
-					$upd_rslt=mysql_to_mysqli($upd_stmt, $link);
-					$SQL_log.="$upd_stmt|";
-					if ($archive_table_name!=$table_name) 
-						{
-						$upd_stmt="update $archive_table_name set $upd_clause where lead_id='$lead_id'";
-						$upd_rslt=mysql_to_mysqli($upd_stmt, $link);
-						$SQL_log.="$upd_stmt|";
-						}
-					}
-				}
-
-			$SQL_log = addslashes($SQL_log);
-			$stmt="INSERT INTO vicidial_admin_log set event_date='$NOW_TIME', user='$PHP_AUTH_USER', ip_address='$ip', event_section='LEADS', event_type='DELETE', record_id='$lead_id', event_code='GDPR PURGE LEAD DATA', event_sql=\"$SQL_log\", event_notes='';";
-			if ($DB) {echo "|$stmt|\n";}
-			$rslt=mysql_to_mysqli($stmt, $link);
-			}
-
-		$HTML_text.="<BR><BR>";
-		$HTML_text.="<TABLE width=1000 cellspacing=1 cellpadding=5>\n";
-		$HTML_text.="<tr>\n";
-		$HTML_text.="\t<td align='left'><B>"._QXZ("GDPR DATA PURGE PREVIEW")."</B> <I>("._QXZ("greyed fields will be emptied").")</I>:</td>";
-		$HTML_text.="\t<th><a href=\"admin_modify_lead.php?lead_id=$lead_id&gdpr_action=download\">"._QXZ("DOWNLOAD")."</a></th>";
-		$HTML_text.="\t<th><a href=\"admin_modify_lead.php?lead_id=$lead_id&gdpr_action=confirm_purge\">"._QXZ("CONFIRM PURGE")."</a></th>";
-		$HTML_text.="</tr>";
-		$HTML_text.="</table><BR><BR>";
-
-		for ($t=0; $t<$table_count; $t++) 
-			{
-			$table_name=$table_array[$t];
-			$archive_table_name=use_archive_table($table_name);
-			$mysql_stmt="(select * from ".$table_name." where lead_id='$lead_id')";
-			if ($archive_table_name!=$table_name) {$mysql_stmt.=" UNION (select * from ".$archive_table_name." where lead_id='$lead_id')";}
-			$list_id=""; $HTML_header=""; $CSV_header=""; $HTML_body=""; $CSV_body="";
-			
-			$mysql_stmt.=" order by ".$date_field_array[$t]." desc";
-			$mysql_rslt=mysql_to_mysqli($mysql_stmt, $link);
-			if ($DB) {echo "|$mysql_stmt|\n";}
-			if (mysqli_num_rows($mysql_rslt)>0)
-				{
-				$CSV_text.="\""._QXZ("TABLE NAME").":\",\"$table_name\"\n";
-				$HTML_text.="<B>"._QXZ("TABLE NAME").": $table_name</B><BR>\n";
-				$HTML_text.="<TABLE width=1000 cellspacing=1 cellpadding=5>\n";
-
-				$j=0;
-				while($row=mysqli_fetch_array($mysql_rslt,MYSQLI_ASSOC)) 
-					{
-					if ($j%2==0) 
-						{
-						$bgcolor=$SSstd_row2_background;
-						} 
-					else 
-						{
-						$bgcolor=$SSstd_row3_background;
-						}
-
-					if ($j==0)
-						{
-						$HTML_header.="<tr>\n";
-						}
-					$HTML_body.="<tr>\n";
-#					while (list($key, $val)=each($row)) 
-					foreach ($row as $key => $val)
-						{
-						if ($key=="entry_list_id") {$list_id=$val;}
-						if (in_array($key, $purge_field_array["$table_name"]) || (preg_match("/^custom_/", $table_name) && $key!="lead_id")) 
-							{
-							$bgcolor="bgcolor='#999999'";
-							$sb="<B>";
-							$eb="</B>";
+							$bgcolor=$SSstd_row2_background;
 							} 
 						else 
 							{
-							$bgcolor="bgcolor='#$SSstd_row1_background'";
-							$sb="";
-							$eb="";
+							$bgcolor=$SSstd_row3_background;
+							}
+
+						if ($j==0)
+							{
+							$HTML_header.="<tr>\n";
+							}
+						$HTML_body.="<tr>\n";
+	#					while (list($key, $val)=each($row)) 
+						foreach ($row as $key => $val)
+							{
+							if ($key=="entry_list_id") {$list_id=$val;}
+							if (in_array($key, $purge_field_array["$table_name"]) || (preg_match("/^custom_/", $table_name) && $key!="lead_id")) 
+								{
+								$bgcolor="bgcolor='#999999'";
+								$sb="<B>";
+								$eb="</B>";
+								} 
+							else 
+								{
+								$bgcolor="bgcolor='#$SSstd_row1_background'";
+								$sb="";
+								$eb="";
+								}
+							if ($j==0)
+								{ 
+								$CSV_header.="\"".$key."\",";
+								$HTML_header.="\t<td $bgcolor>$sb<font size='2'>".$key."</font>$eb</td>\n";
+								}
+							$CSV_body.="\"$val\",";
+							$HTML_body.="\t<td $bgcolor>$sb<font size='2'>".$val."</font>$eb</td>\n";
 							}
 						if ($j==0)
-							{ 
-							$CSV_header.="\"".$key."\",";
-							$HTML_header.="\t<td $bgcolor>$sb<font size='2'>".$key."</font>$eb</td>\n";
+							{
+							$CSV_header=substr($CSV_header, 0, -1)."\n";
+							$HTML_header.="</tr>\n";
 							}
-						$CSV_body.="\"$val\",";
-						$HTML_body.="\t<td $bgcolor>$sb<font size='2'>".$val."</font>$eb</td>\n";
+						$CSV_body=substr($CSV_body, 0, -1)."\n";
+						$HTML_body.="</tr>\n";
+						$j++;
 						}
-					if ($j==0)
-						{
-						$CSV_header=substr($CSV_header, 0, -1)."\n";
-						$HTML_header.="</tr>\n";
-						}
-					$CSV_body=substr($CSV_body, 0, -1)."\n";
-					$HTML_body.="</tr>\n";
-					$j++;
+
+						$CSV_text.=$CSV_header.$CSV_body;
+						$HTML_text.=$HTML_header.$HTML_body;
+						
+						$CSV_text.="\n";
+						$HTML_text.="</table><BR><BR>";
+
 					}
 
-					$CSV_text.=$CSV_header.$CSV_body;
-					$HTML_text.=$HTML_header.$HTML_body;
-					
-					$CSV_text.="\n";
-					$HTML_text.="</table><BR><BR>";
-
+					if ($list_id && $table_name=="vicidial_list" && table_exists("custom_$list_id") && !in_array("custom_$list_id", $table_array)) 
+					{
+						array_splice($table_array, 1, 0, "custom_$list_id");
+						array_splice($date_field_array, 1, 0, "lead_id");
+						$custom_table_array=array("custom_$list_id" => array());
+						$purge_field_array=array_merge($purge_field_array, $custom_table_array);
+						$table_count++;
+					}
 				}
 
-				if ($list_id && $table_name=="vicidial_list" && table_exists("custom_$list_id") && !in_array("custom_$list_id", $table_array)) 
+			if (strlen($CSV_text)>0 && $gdpr_action=="download") 
 				{
-					array_splice($table_array, 1, 0, "custom_$list_id");
-					array_splice($date_field_array, 1, 0, "lead_id");
-					$custom_table_array=array("custom_$list_id" => array());
-					$purge_field_array=array_merge($purge_field_array, $custom_table_array);
-					$table_count++;
+				$rec_stmt="select start_time, location, filename from recording_log where lead_id='$lead_id' order by start_time asc";
+				$rec_rslt=mysql_to_mysqli($rec_stmt, $link);
+				$files_to_zip=array();
+				while ($rec_row=mysqli_fetch_row($rec_rslt)) {
+					$start_time=$rec_row[0];
+					$start_date=substr($start_time, 1, 10);
+					$location=$rec_row[1];
+					$filename=$rec_row[2];
+					preg_match("/$filename.*$/", $location, $matches);
+					
+					$destination_filename=$matches[0];
+
+					set_time_limit(0);
+
+					$fp = fopen("/tmp/$destination_filename", 'w+');
+					$ch = curl_init(str_replace(" ","%20",$location));
+					curl_setopt($ch, CURLOPT_TIMEOUT, 50);
+					curl_setopt($ch, CURLOPT_FILE, $fp);
+					curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+					curl_exec($ch);
+					# Deprecated - curl_close($ch);
+					fclose($fp);
+
+					array_push($files_to_zip, "$destination_filename");
 				}
-			}
 
-		if (strlen($CSV_text)>0 && $gdpr_action=="download") 
-			{
-			$rec_stmt="select start_time, location, filename from recording_log where lead_id='$lead_id' order by start_time asc";
-			$rec_rslt=mysql_to_mysqli($rec_stmt, $link);
-			$files_to_zip=array();
-			while ($rec_row=mysqli_fetch_row($rec_rslt)) {
-				$start_time=$rec_row[0];
-				$start_date=substr($start_time, 1, 10);
-				$location=$rec_row[1];
-				$filename=$rec_row[2];
-				preg_match("/$filename.*$/", $location, $matches);
+				$stmt="INSERT INTO vicidial_admin_log set event_date='$NOW_TIME', user='$PHP_AUTH_USER', ip_address='$ip', event_section='LEADS', event_type='EXPORT', record_id='$lead_id', event_code='GDPR EXPORT LEAD DATA', event_sql=\"$SQL_log\", event_notes='';";
+				if ($DB) {echo "|$stmt|\n";}
+				$rslt=mysql_to_mysqli($stmt, $link);
+
 				
-				$destination_filename=$matches[0];
+				$FILE_TIME = date("Ymd-His");
+				$CSVfilename = "GDPR_export_$US$FILE_TIME.csv";
+				$CSV_text=preg_replace('/^\s+/', '', $CSV_text);
+				$CSV_text=preg_replace('/ +\"/', '"', $CSV_text);
+				$CSV_text=preg_replace('/\" +/', '"', $CSV_text);
 
-				set_time_limit(0);
-
-				$fp = fopen("/tmp/$destination_filename", 'w+');
-				$ch = curl_init(str_replace(" ","%20",$location));
-				curl_setopt($ch, CURLOPT_TIMEOUT, 50);
-				curl_setopt($ch, CURLOPT_FILE, $fp);
-				curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-				curl_exec($ch);
-				# Deprecated - curl_close($ch);
+				array_push($files_to_zip, "$CSVfilename");
+				$fp = fopen("/tmp/$CSVfilename", 'w+');
+				fwrite($fp, $CSV_text);
 				fclose($fp);
 
-				array_push($files_to_zip, "$destination_filename");
-			}
+				$zipname = "$lead_id.zip";
+				$zip = new ZipArchive;
+				$zip->open($zipname, ZipArchive::CREATE);
+				foreach ($files_to_zip as $file) {
+					$tempfile="/tmp/$file";
+					$zip->addFile($tempfile);
+				}
+				$zip->close();
 
-			$stmt="INSERT INTO vicidial_admin_log set event_date='$NOW_TIME', user='$PHP_AUTH_USER', ip_address='$ip', event_section='LEADS', event_type='EXPORT', record_id='$lead_id', event_code='GDPR EXPORT LEAD DATA', event_sql=\"$SQL_log\", event_notes='';";
-			if ($DB) {echo "|$stmt|\n";}
-			$rslt=mysql_to_mysqli($stmt, $link);
+				header('Content-Type: application/zip');
+				header('Content-disposition: attachment; filename='.$zipname);
+				header('Content-Length: ' . filesize($zipname));
+				readfile($zipname);
 
-			
-			$FILE_TIME = date("Ymd-His");
-			$CSVfilename = "GDPR_export_$US$FILE_TIME.csv";
-			$CSV_text=preg_replace('/^\s+/', '', $CSV_text);
-			$CSV_text=preg_replace('/ +\"/', '"', $CSV_text);
-			$CSV_text=preg_replace('/\" +/', '"', $CSV_text);
+				/*
+				// We'll be outputting a TXT file
+				header('Content-type: application/octet-stream');
 
-			array_push($files_to_zip, "$CSVfilename");
-			$fp = fopen("/tmp/$CSVfilename", 'w+');
-			fwrite($fp, $CSV_text);
-			fclose($fp);
+				// It will be called LIST_101_20090209-121212.txt
+				header("Content-Disposition: attachment; filename=\"$CSVfilename\"");
+				header('Expires: 0');
+				header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
+				header('Pragma: public');
+				ob_clean();
+				flush();
 
-			$zipname = "$lead_id.zip";
-			$zip = new ZipArchive;
-			$zip->open($zipname, ZipArchive::CREATE);
-			foreach ($files_to_zip as $file) {
-				$tempfile="/tmp/$file";
-				$zip->addFile($tempfile);
-			}
-			$zip->close();
+				echo "$CSV_text";
+				*/
 
-			header('Content-Type: application/zip');
-			header('Content-disposition: attachment; filename='.$zipname);
-			header('Content-Length: ' . filesize($zipname));
-			readfile($zipname);
-
-			/*
-			// We'll be outputting a TXT file
-			header('Content-type: application/octet-stream');
-
-			// It will be called LIST_101_20090209-121212.txt
-			header("Content-Disposition: attachment; filename=\"$CSVfilename\"");
-			header('Expires: 0');
-			header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-			header('Pragma: public');
-			ob_clean();
-			flush();
-
-			echo "$CSV_text";
-			*/
-
-			exit;
+				exit;
+				}
 			}
 		}
-
-
+	else
+		{
+		echo "ERROR: "._QXZ("Lead is not available").": $lead_count \n";
+		exit;
+		}
 	}
 ################################
 ##### END GDPR functions #####
@@ -1540,7 +1574,7 @@ if ( ($CIDdisplay == "Yes") and ($SSsip_event_logging > 0) )
 ##### END CID display javascript #####
 #######################################
 
-if ($gdpr_display==2 && preg_match("/purge$/", $gdpr_action))
+if ($LOGexport_gdpr_leads==2 && preg_match("/purge$/", $gdpr_action))
 	{
 	echo "</script>\n";
 	echo "<link rel=\"stylesheet\" href=\"calendar.css\">\n";
@@ -1674,8 +1708,37 @@ else
 		}
 	}
 
-if (strlen($lead_id) < 1)
+if ( (strlen($lead_id) < 1) or ($lead_id == 'NEW') )
 	{$lead_id = 'NEW';}
+else
+	{
+	$lead_count=1;
+	if (strlen($LOGallowed_listsSQL) > 0)
+		{
+		$stmt="SELECT count(*) from $vl_table where lead_id='$lead_id' $LOGallowed_listsSQL;";
+		$rslt=mysql_to_mysqli($stmt, $link);
+		$row=mysqli_fetch_row($rslt);
+		$lead_count =	$row[0];
+		if ($DB) {echo "$lead_count|$stmt|\n";}
+		}
+	if ($lead_count < 1)
+		{
+		echo "</script>\n";
+		echo "<link rel=\"stylesheet\" href=\"calendar.css\">\n";
+		echo "</head><BODY BGCOLOR=white marginheight=0 marginwidth=0 leftmargin=0 topmargin=0>\n";
+		echo "<span style=\"position:absolute;left:0px;top:0px;z-index:20;\" id=admin_header>";
+
+		$short_header=1;
+
+		require("admin_header.php");
+
+		echo "</span>\n";
+		echo "<BR><BR><b>"._QXZ("lead does not exist").": $lead_id</b><BR><BR>\n";
+		echo "</BODY>\n";
+		echo "</html>\n";
+		exit;
+		}
+	}
 
 if ($end_call > 0)
 	{
@@ -4461,7 +4524,7 @@ else
 
 	if ($enable_gdpr_download_deletion > 0)
 		{
-		if ($gdpr_display>=1) 
+		if ($LOGexport_gdpr_leads >= 1) 
 			{
 			echo "<br><br><br>";
 			echo "<B>"._QXZ("GDPR compliance").":</B>\n";
@@ -4472,7 +4535,7 @@ else
 			echo "</font></td>";
 			echo "<tr bgcolor='#$SSstd_row1_background'>";
 			echo "<td><font size=2>";
-			if ($gdpr_display>=2) 
+			if ($LOGexport_gdpr_leads >= 2) 
 				{
 				echo "<a href=\"admin_modify_lead.php?lead_id=$lead_id&gdpr_action=purge\">"._QXZ("Click here to review and purge customer data on lead")."</a>\n";
 				}
