@@ -1,7 +1,7 @@
 <?php
 # admin_lists_custom.php
 # 
-# Copyright (C) 2025  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
+# Copyright (C) 2026  Matt Florell <vicidial@gmail.com>    LICENSE: AGPLv2
 #
 # this screen manages the custom lists fields in ViciDial
 #
@@ -59,10 +59,11 @@
 # 220217-2004 - Added input variable filtering
 # 220221-0910 - Added allow_web_debug system setting
 # 250307-1057 - Added ENGINE=MyISAM to the create table statements
+# 261222-1848 - Permissions Fixes
 #
 
-$admin_version = '2.14-50';
-$build = '250307-1057';
+$admin_version = '2.14-51';
+$build = '261222-1848';
 
 require("dbconnect_mysqli.php");
 require("functions.php");
@@ -279,20 +280,6 @@ if ($auth < 1)
 	exit;
 	}
 
-$rights_stmt = "SELECT modify_leads from vicidial_users where user='$PHP_AUTH_USER';";
-if ($DB) {echo "|$stmt|\n";}
-$rights_rslt=mysql_to_mysqli($rights_stmt, $link);
-$rights_row=mysqli_fetch_row($rights_rslt);
-$modify_leads =		$rights_row[0];
-
-# check their permissions
-if ( $modify_leads < 1 )
-	{
-	header ("Content-type: text/html; charset=utf-8");
-	echo _QXZ("You do not have permissions to modify leads")."\n";
-	exit;
-	}
-
 $stmt="SELECT full_name,modify_leads,custom_fields_modify,user_level,user_group from vicidial_users where user='$PHP_AUTH_USER';";
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
@@ -301,6 +288,14 @@ $LOGmodify_leads =			$row[1];
 $LOGcustom_fields_modify =	$row[2];
 $LOGuser_level =			$row[3];
 $LOGuser_group =			$row[4];
+
+# check user permissions
+if ( ($LOGcustom_fields_modify < 1) or ($LOGmodify_leads < 1) or ($LOGuser_level < 8) )
+	{
+	header ("Content-type: text/html; charset=utf-8");
+	echo _QXZ("You do not have permissions to modify leads")."\n";
+	exit;
+	}
 
 $stmt="SELECT allowed_campaigns from vicidial_user_groups where user_group='$LOGuser_group';";
 $rslt=mysql_to_mysqli($stmt, $link);
@@ -489,6 +484,23 @@ if ($action == "COPY_FIELDS_FORM")
 ##### BEGIN copy list fields submit
 if ( ($action == "COPY_FIELDS_SUBMIT") and ($list_id > 99) and ($source_list_id > 99) and (strlen($copy_option) > 2) )
 	{
+	##### check for campaign/list permissions of admin user
+	$allowed_list_count=0;
+	$stmt="SELECT count(*) from vicidial_lists where list_id IN($list_id,$source_list_id) $LOGallowed_campaignsSQL;";
+	$rsltx=mysql_to_mysqli($stmt, $link);
+	$list_check_to_print = mysqli_num_rows($rsltx);
+	if ($DB>0) {echo "$list_check_to_print|$stmt|<BR>\n";}
+	if ($list_check_to_print > 0)
+		{
+		$rowx=mysqli_fetch_row($rsltx);
+		$allowed_list_count = $rowx[0];
+		}
+	if ($allowed_list_count < 2)
+		{
+		echo _QXZ("You do not have permission to access both of those lists").": $list_id, $source_list_id\n";
+		exit;
+		}
+
 	if ($list_id=="$source_list_id")
 		{echo "<B><font color=red>"._QXZ("ERROR: You cannot copy fields to the same list").": $list_id|$source_list_id</B></font>\n<BR>";}
 	else
@@ -733,6 +745,23 @@ if ( ($action == "COPY_FIELDS_SUBMIT") and ($list_id > 99) and ($source_list_id 
 ##### BEGIN delete custom field confirmation
 if ( ($action == "DELETE_CUSTOM_FIELD_CONFIRMATION") and ($list_id > 99) and ($field_id > 0) and (strlen($field_label) > 0) )
 	{
+	##### check for campaign/list permissions of admin user
+	$allowed_list_count=0;
+	$stmt="SELECT count(*) from vicidial_lists where list_id IN($list_id) $LOGallowed_campaignsSQL;";
+	$rsltx=mysql_to_mysqli($stmt, $link);
+	$list_check_to_print = mysqli_num_rows($rsltx);
+	if ($DB>0) {echo "$list_check_to_print|$stmt|<BR>\n";}
+	if ($list_check_to_print > 0)
+		{
+		$rowx=mysqli_fetch_row($rsltx);
+		$allowed_list_count = $rowx[0];
+		}
+	if ($allowed_list_count < 1)
+		{
+		echo _QXZ("You do not have permission to access this list").": $list_id\n";
+		exit;
+		}
+
 	$stmt="SELECT count(*) from vicidial_lists_fields where list_id='$list_id' and field_label='$field_label';";
 	if ($DB>0) {echo "$stmt";}
 	$rslt=mysql_to_mysqli($stmt, $link);
@@ -773,6 +802,23 @@ if ( ($action == "DELETE_CUSTOM_FIELD_CONFIRMATION") and ($list_id > 99) and ($f
 ##### BEGIN delete custom field
 if ( ($action == "DELETE_CUSTOM_FIELD") and ($list_id > 99) and ($field_id > 0) and (strlen($field_label) > 0) and ($ConFiRm=='YES') )
 	{
+	##### check for campaign/list permissions of admin user
+	$allowed_list_count=0;
+	$stmt="SELECT count(*) from vicidial_lists where list_id IN($list_id) $LOGallowed_campaignsSQL;";
+	$rsltx=mysql_to_mysqli($stmt, $link);
+	$list_check_to_print = mysqli_num_rows($rsltx);
+	if ($DB>0) {echo "$list_check_to_print|$stmt|<BR>\n";}
+	if ($list_check_to_print > 0)
+		{
+		$rowx=mysqli_fetch_row($rsltx);
+		$allowed_list_count = $rowx[0];
+		}
+	if ($allowed_list_count < 1)
+		{
+		echo _QXZ("You do not have permission to access this list").": $list_id\n";
+		exit;
+		}
+
 	$table_exists=0;
 	#$linkCUSTOM=mysql_connect("$VARDB_server:$VARDB_port", "$VARDB_custom_user","$VARDB_custom_pass");
 	#if (!$linkCUSTOM) {die("Could not connect: $VARDB_server|$VARDB_port|$VARDB_database|$VARDB_custom_user|$VARDB_custom_pass" . mysqli_error());}
@@ -829,6 +875,23 @@ if ( ($action == "DELETE_CUSTOM_FIELD") and ($list_id > 99) and ($field_id > 0) 
 ##### BEGIN add new custom field
 if ( ($action == "ADD_CUSTOM_FIELD") and ($list_id > 99) )
 	{
+	##### check for campaign/list permissions of admin user
+	$allowed_list_count=0;
+	$stmt="SELECT count(*) from vicidial_lists where list_id IN($list_id) $LOGallowed_campaignsSQL;";
+	$rsltx=mysql_to_mysqli($stmt, $link);
+	$list_check_to_print = mysqli_num_rows($rsltx);
+	if ($DB>0) {echo "$list_check_to_print|$stmt|<BR>\n";}
+	if ($list_check_to_print > 0)
+		{
+		$rowx=mysqli_fetch_row($rsltx);
+		$allowed_list_count = $rowx[0];
+		}
+	if ($allowed_list_count < 1)
+		{
+		echo _QXZ("You do not have permission to access this list").": $list_id\n";
+		exit;
+		}
+
 	$stmt="SELECT count(*) from vicidial_lists_fields where list_id='$list_id' and field_label='$field_label';";
 	if ($DB>0) {echo "$stmt";}
 	$rslt=mysql_to_mysqli($stmt, $link);
@@ -956,6 +1019,23 @@ if ( ($action == "ADD_CUSTOM_FIELD") and ($list_id > 99) )
 ##### BEGIN modify custom field submission
 if ( ($action == "MODIFY_CUSTOM_FIELD_SUBMIT") and ($list_id > 99) and ($field_id > 0) )
 	{
+	##### check for campaign/list permissions of admin user
+	$allowed_list_count=0;
+	$stmt="SELECT count(*) from vicidial_lists where list_id IN($list_id) $LOGallowed_campaignsSQL;";
+	$rsltx=mysql_to_mysqli($stmt, $link);
+	$list_check_to_print = mysqli_num_rows($rsltx);
+	if ($DB>0) {echo "$list_check_to_print|$stmt|<BR>\n";}
+	if ($list_check_to_print > 0)
+		{
+		$rowx=mysqli_fetch_row($rsltx);
+		$allowed_list_count = $rowx[0];
+		}
+	if ($allowed_list_count < 1)
+		{
+		echo _QXZ("You do not have permission to access this list").": $list_id\n";
+		exit;
+		}
+
 	### connect to your vtiger database
 	#$linkCUSTOM=mysql_connect("$VARDB_server:$VARDB_port", "$VARDB_custom_user","$VARDB_custom_pass");
 	#if (!$linkCUSTOM) {die("Could not connect: $VARDB_server|$VARDB_port|$VARDB_database|$VARDB_custom_user|$VARDB_custom_pass" . mysqli_error());}
@@ -1057,6 +1137,23 @@ if ( ($action == "MODIFY_CUSTOM_FIELD_SUBMIT") and ($list_id > 99) and ($field_i
 ##### BEGIN modify custom fields for list
 if ( ($action == "MODIFY_CUSTOM_FIELDS") and ($list_id > 99) )
 	{
+	##### check for campaign/list permissions of admin user
+	$allowed_list_count=0;
+	$stmt="SELECT count(*) from vicidial_lists where list_id IN($list_id) $LOGallowed_campaignsSQL;";
+	$rsltx=mysql_to_mysqli($stmt, $link);
+	$list_check_to_print = mysqli_num_rows($rsltx);
+	if ($DB>0) {echo "$list_check_to_print|$stmt|<BR>\n";}
+	if ($list_check_to_print > 0)
+		{
+		$rowx=mysqli_fetch_row($rsltx);
+		$allowed_list_count = $rowx[0];
+		}
+	if ($allowed_list_count < 1)
+		{
+		echo _QXZ("You do not have permission to access this list").": $list_id\n";
+		exit;
+		}
+
 	echo "</TITLE></HEAD><BODY BGCOLOR=white>\n";
 	echo "<TABLE><TR><TD>\n";
 
@@ -1826,6 +1923,23 @@ if ($action == "ADMIN_LOG")
 	{
 	if ($LOGuser_level >= 9)
 		{
+		##### check for campaign/list permissions of admin user
+		$allowed_list_count=0;
+		$stmt="SELECT count(*) from vicidial_lists where list_id IN($list_id) $LOGallowed_campaignsSQL;";
+		$rsltx=mysql_to_mysqli($stmt, $link);
+		$list_check_to_print = mysqli_num_rows($rsltx);
+		if ($DB>0) {echo "$list_check_to_print|$stmt|<BR>\n";}
+		if ($list_check_to_print > 0)
+			{
+			$rowx=mysqli_fetch_row($rsltx);
+			$allowed_list_count = $rowx[0];
+			}
+		if ($allowed_list_count < 1)
+			{
+			echo _QXZ("You do not have permission to access this list").": $list_id\n";
+			exit;
+			}
+
 		echo "<TABLE><TR><TD>\n";
 		echo "<FONT FACE=\"ARIAL,HELVETICA\" COLOR=BLACK SIZE=2>";
 
