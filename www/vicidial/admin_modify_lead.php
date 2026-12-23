@@ -126,6 +126,7 @@
 # 261021-1827 - Fix for recording log enabled with play on-screen, also PHP 8.5 fix
 # 261117-2155 - PHP8 variable updates
 # 261121-0854 - Recording link fix
+# 261222-2041 - Permissions fixes
 #
 
 require("dbconnect_mysqli.php");
@@ -600,7 +601,7 @@ if ($modify_leads < 1)
 	exit;
 	}
 
-$stmt="SELECT full_name,modify_leads,admin_hide_lead_data,admin_hide_phone_data,user_group,user_level,ignore_group_on_search from vicidial_users where user='$PHP_AUTH_USER';";
+$stmt="SELECT full_name,modify_leads,admin_hide_lead_data,admin_hide_phone_data,user_group,user_level,ignore_group_on_search,export_gdpr_leads from vicidial_users where user='$PHP_AUTH_USER';";
 $rslt=mysql_to_mysqli($stmt, $link);
 $row=mysqli_fetch_row($rslt);
 $LOGfullname =					$row[0];
@@ -610,6 +611,7 @@ $LOGadmin_hide_phone_data =		$row[3];
 $LOGuser_group =				$row[4];
 $LOGuser_level =				$row[5];
 $LOGignore_group_on_search =	$row[6];
+$LOGexport_gdpr_leads =			$row[7];
 
 $LOGallowed_listsSQL='';
 $whereLOGallowed_listsSQL='';
@@ -688,6 +690,20 @@ if ($SSadmin_screen_colors != 'default')
 #############################################
 if ($modify_log_submit>0)
 	{
+	$lead_count=1;
+	if (strlen($LOGallowed_listsSQL) > 0)
+		{
+		if ( (strlen($lead_id) > 0) and ($lead_id != 'NEW') )
+			{
+			$stmt="SELECT count(*) from $vl_table where lead_id='$lead_id' $LOGallowed_listsSQL;";
+			$rslt=mysql_to_mysqli($stmt, $link);
+			$row=mysqli_fetch_row($rslt);
+			$lead_count =	$row[0];
+			if ($DB) {echo "$lead_count|$stmt|\n";}
+			}
+		}
+	if ($lead_count > 0)
+		{
 	if ( ($LOGmodify_leads == '3') or ($LOGmodify_leads == '4') )
 		{
 		if (strlen($modify_log_status)>0)
@@ -758,6 +774,12 @@ if ($modify_log_submit>0)
 		exit;
 		}
 	}
+	else
+		{
+		echo "ERROR: "._QXZ("Lead is not available").": $lead_count \n";
+		exit;
+		}
+	}
 ############################################
 ##### END modify log status functions #####
 #############################################
@@ -767,15 +789,23 @@ if ($modify_log_submit>0)
 ################################
 ##### BEGIN GDPR functions #####
 ################################
-$gdpr_display=0;
-if ($enable_gdpr_download_deletion>0) 
+if ($enable_gdpr_download_deletion > 0) 
 	{
-	$stmt="SELECT export_gdpr_leads from vicidial_users where user='$PHP_AUTH_USER' and export_gdpr_leads >= 1;";
+	$lead_count=1;
+	if (strlen($LOGallowed_listsSQL) > 0)
+		{
+		if ( (strlen($lead_id) > 0) and ($lead_id != 'NEW') )
+			{
+			$stmt="SELECT count(*) from $vl_table where lead_id='$lead_id' $LOGallowed_listsSQL;";
 	$rslt=mysql_to_mysqli($stmt, $link);
 	$row=mysqli_fetch_row($rslt);
-	$gdpr_display=$row[0];
-
-	if ($gdpr_display>=1 && $gdpr_action && $lead_id)
+			$lead_count =	$row[0];
+			if ($DB) {echo "$lead_count|$stmt|\n";}
+			}
+		}
+	if ($lead_count > 0)
+		{
+		if ($LOGexport_gdpr_leads>=1 && $gdpr_action && $lead_id)
 		{
 		$table_array=array("vicidial_list", "recording_log", "vicidial_log", "vicidial_xfer_log", "vicidial_closer_log", "vicidial_carrier_log", "vicidial_agent_log");
 		$date_field_array=array("entry_date", "start_time", "call_date", "call_date", "call_date", "call_date", "event_time");
@@ -794,11 +824,11 @@ if ($enable_gdpr_download_deletion>0)
 		$HTML_text="";
 		$SQL_log = "";
 
-		if ($gdpr_action=="confirm_purge")
+			if ( ($gdpr_action=="confirm_purge") and ($LOGexport_gdpr_leads >= 2) )
 			{
 			$archive_table_name=use_archive_table("vicidial_list");
-			$mysql_stmt="(select list_id from vicidial_list where lead_id=$lead_id)";
-			if ($archive_table_name!="vicidial_list") {$mysql_stmt.=" UNION (select list_id from ".$archive_table_name." where lead_id=$lead_id)";}
+				$mysql_stmt="(select list_id from vicidial_list where lead_id='$lead_id' $LOGallowed_listsSQL)";
+				if ($archive_table_name!="vicidial_list") {$mysql_stmt.=" UNION (select list_id from ".$archive_table_name." where lead_id='$lead_id' $LOGallowed_listsSQL)";}
 			$mysql_rslt=mysql_to_mysqli($mysql_stmt, $link);
 			if(mysqli_num_rows($mysql_rslt)>0)
 				{
@@ -900,7 +930,7 @@ if ($enable_gdpr_download_deletion>0)
 						$HTML_header.="<tr>\n";
 						}
 					$HTML_body.="<tr>\n";
-#					while (list($key, $val)=each($row)) 
+	#					while (list($key, $val)=each($row)) 
 					foreach ($row as $key => $val)
 						{
 						if ($key=="entry_list_id") {$list_id=$val;}
@@ -1028,8 +1058,12 @@ if ($enable_gdpr_download_deletion>0)
 			exit;
 			}
 		}
-
-
+		}
+	else
+		{
+		echo "ERROR: "._QXZ("Lead is not available").": $lead_count \n";
+		exit;
+		}
 	}
 ################################
 ##### END GDPR functions #####
@@ -1540,7 +1574,7 @@ if ( ($CIDdisplay == "Yes") and ($SSsip_event_logging > 0) )
 ##### END CID display javascript #####
 #######################################
 
-if ($gdpr_display==2 && preg_match("/purge$/", $gdpr_action))
+if ($LOGexport_gdpr_leads==2 && preg_match("/purge$/", $gdpr_action))
 	{
 	echo "</script>\n";
 	echo "<link rel=\"stylesheet\" href=\"calendar.css\">\n";
@@ -1674,8 +1708,37 @@ else
 		}
 	}
 
-if (strlen($lead_id) < 1)
+if ( (strlen($lead_id) < 1) or ($lead_id == 'NEW') )
 	{$lead_id = 'NEW';}
+else
+	{
+	$lead_count=1;
+	if (strlen($LOGallowed_listsSQL) > 0)
+		{
+		$stmt="SELECT count(*) from $vl_table where lead_id='$lead_id' $LOGallowed_listsSQL;";
+		$rslt=mysql_to_mysqli($stmt, $link);
+		$row=mysqli_fetch_row($rslt);
+		$lead_count =	$row[0];
+		if ($DB) {echo "$lead_count|$stmt|\n";}
+		}
+	if ($lead_count < 1)
+		{
+		echo "</script>\n";
+		echo "<link rel=\"stylesheet\" href=\"calendar.css\">\n";
+		echo "</head><BODY BGCOLOR=white marginheight=0 marginwidth=0 leftmargin=0 topmargin=0>\n";
+		echo "<span style=\"position:absolute;left:0px;top:0px;z-index:20;\" id=admin_header>";
+
+		$short_header=1;
+
+		require("admin_header.php");
+
+		echo "</span>\n";
+		echo "<BR><BR><b>"._QXZ("lead does not exist").": $lead_id</b><BR><BR>\n";
+		echo "</BODY>\n";
+		echo "</html>\n";
+		exit;
+		}
+	}
 
 if ($end_call > 0)
 	{
@@ -4461,7 +4524,7 @@ else
 
 	if ($enable_gdpr_download_deletion > 0)
 		{
-		if ($gdpr_display>=1) 
+		if ($LOGexport_gdpr_leads >= 1) 
 			{
 			echo "<br><br><br>";
 			echo "<B>"._QXZ("GDPR compliance").":</B>\n";
@@ -4472,7 +4535,7 @@ else
 			echo "</font></td>";
 			echo "<tr bgcolor='#$SSstd_row1_background'>";
 			echo "<td><font size=2>";
-			if ($gdpr_display>=2) 
+			if ($LOGexport_gdpr_leads >= 2) 
 				{
 				echo "<a href=\"admin_modify_lead.php?lead_id=$lead_id&gdpr_action=purge\">"._QXZ("Click here to review and purge customer data on lead")."</a>\n";
 				}
